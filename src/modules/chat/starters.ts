@@ -11,6 +11,9 @@ export const STARTER_POOL = [
 const VERBS = /^(change|close|clean|open|make|set up|set|use|reset|restart|order|count|cash up|handle|report|serve|pour|prepare|store|check|do|log|book|request|replace|refill|empty|switch|turn|start|stop|shut|lock|unlock|carry out|run|take|put|fill|wipe|descale|backflush|calibrate|reconcile|process|void|refund|add|remove|clock|submit|apply|swap|cover|record|label|defrost|cook|reheat|cool|reboot|connect|pair|load|unload|deliver|receive|rotate|sanitise|sanitize|disinfect|dispose|clear|finish|begin|greet|book in|take)\b/i;
 const EXPLAINS = /\b(process|procedure|policy|rules?|guide|plan|steps?|handbook|standards?)$/i;
 const FINDS = /\b(checklist|rota|menu|spec|specs|sheet|matrix|list|schedule)$/i;
+const ASKS = /^(have you|has|have|can|could|do|does|did|is|are|was|were|will|would|should|what|where|when|who|whom|why|which|how)\b/i;
+const FIRST_PERSON = /^(i|i'm|im|i've|ive|we|we're|my|me)\b/i;
+const upperFirst = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0]!.toLowerCase() + s.slice(1) : s); // keep brand names and acronyms as written
 
 /** A question a person might ask, made from the title of something in the venue's knowledge. Null when nothing sensible can be made. */
@@ -20,9 +23,15 @@ export function questionFromTitle(raw: string): string | null {
   const how = /^how\s+(?:to|do i|do we|can i|should i)\s+(.+)$/i.exec(t);
   if (how) return `How do I ${lowerFirst(how[1]!)}?`;
   if (VERBS.test(t)) return `How do I ${lowerFirst(t)}?`;
+  // a title that is already a question (often saved from something a person asked): ask it as it is
+  if (ASKS.test(t)) return `${upperFirst(t)}?`;
+  // "I need to take my fire training": a note, not something to suggest asking
+  if (FIRST_PERSON.test(t)) return null;
   const noArt = t.replace(/^(the|our|a|an)\s+/i, '');
   if (FINDS.test(t)) return `Where do I find the ${lowerFirst(noArt)}?`;
   if (EXPLAINS.test(t)) return `What does the ${lowerFirst(noArt)} say?`;
+  // "Managing guest feedback": no "the" in front
+  if (/^[a-z]+ing\b/i.test(t)) return `Tell me about ${lowerFirst(t)}`;
   return `Tell me about ${/^(the|our)\s/i.test(t) ? '' : 'the '}${lowerFirst(noArt)}`.replace('Tell me about the the ', 'Tell me about the ') + '';
 }
 

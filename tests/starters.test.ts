@@ -21,6 +21,10 @@ describe('prompts made from a title', () => {
     expect(questionFromTitle('Allergen matrix')).toBe('Where do I find the allergen matrix?');
     expect(questionFromTitle('Holiday request process')).toBe('What does the holiday request process say?');
     expect(questionFromTitle('Staff meals')).toBe('Tell me about the staff meals');
+    expect(questionFromTitle('have you got any videos on guest experience')).toBe('Have you got any videos on guest experience?');
+    expect(questionFromTitle('Where is the fire exit?')).toBe('Where is the fire exit?');
+    expect(questionFromTitle('i need to take my fire training course')).toBeNull();
+    expect(questionFromTitle('Managing Guest Feedback')).toBe('Tell me about managing Guest Feedback');
   });
   it('gives nothing for empty or silly titles', () => { expect(questionFromTitle('')).toBeNull(); expect(questionFromTitle('ab')).toBeNull(); expect(questionFromTitle('x'.repeat(90))).toBeNull(); });
 });
