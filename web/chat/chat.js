@@ -7,7 +7,7 @@ import { parseBlocks, readableOn, youtubeThumb } from './render.js';
 
 const root = document.getElementById('app');
 let cfg; let auth; let api;
-const st = { ctx: null, site: null, conversationId: null, messages: [], sending: false, error: null, npsShown: false, shown: new Set() };
+const st = { ctx: null, site: null, conversationId: null, messages: [], sending: false, error: null, npsShown: false, shown: new Set(), names: {} };
 const SITE_KEY = 'stacked_chat_site';
 // Ratings already given or skipped are remembered for 30 days, so a vendor is not asked about again and again.
 const RATED_KEY = 'stacked_chat_rated'; const RATED_DAYS = 30;
@@ -311,10 +311,10 @@ function openSupport() {
 // ---- checklists: today's opening / closing lists for this venue --------------------------------------------------
 st.lists = [];
 const clTime = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
-const clWho = whoIs;
+const clWho = (e) => whoIs(e, st.names);
 /** Fetch quietly: a venue with no checklists (or no checklist tables yet) simply never shows the button. */
 async function refreshChecklists() {
-  try { st.lists = (await api.get(`/api/v1/chat/checklists?site_id=${st.site.site_id}`)).data; } catch { st.lists = []; }
+  try { const r = await api.get(`/api/v1/chat/checklists?site_id=${st.site.site_id}`); st.lists = r.data; st.names = { ...st.names, ...(r.names || {}) }; } catch { st.lists = []; }
   paintCheckBtn();
 }
 function paintCheckBtn() { paintHub(); }
@@ -369,7 +369,7 @@ async function openChecklists() {
 st.updates = []; st.unread = 0;
 const upWhen = (iso) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
 async function refreshUpdates() {
-  try { const r = await api.get(`/api/v1/chat/updates?site_id=${st.site.site_id}`); st.updates = r.data; st.unread = r.unread; } catch { st.updates = []; st.unread = 0; }
+  try { const r = await api.get(`/api/v1/chat/updates?site_id=${st.site.site_id}`); st.updates = r.data; st.unread = r.unread; st.names = { ...st.names, ...(r.names || {}) }; } catch { st.updates = []; st.unread = 0; }
   paintUpdatesBtn();
 }
 function paintUpdatesBtn() { paintHub(); }
@@ -389,7 +389,7 @@ async function openUpdates() {
       const fresh = u.isNew; const needs = u.requires_ack && !u.acked_at;
       body.append(h('article', { class: `upd ${fresh || needs ? 'new' : ''}` },
         h('div', { class: 'uphead' }, h('b', { text: u.title }), fresh ? h('span', { class: 'upnew', text: 'New' }) : null),
-        h('small', { text: `${upWhen(u.created_at)} · ${whoIs(u.created_by)}` }),
+        h('small', { text: `${upWhen(u.created_at)} · ${whoIs(u.created_by, st.names)}` }),
         h('p', { text: u.body }),
         u.err ? h('div', { class: 'err', role: 'alert', text: u.err }) : null,
         needs ? h('button', { class: 'btn small', onclick: async () => { try { await post(u, true); u.acked_at = new Date().toISOString(); u.read_at = u.read_at || u.acked_at; recount(); paint(); } catch (e) { u.err = e.message; paint(); } } }, 'I’ve read this')

@@ -36,8 +36,15 @@ describe('spotting a sensitive question', () => {
     expect(TOPICS.find((t) => t.id === 'allergens')!.mode).toBe('confirm');
     for (const t of TOPICS.filter((x) => x.id !== 'allergens')) expect(t.mode).toBe('manager');
   });
+  it('catches the everyday ways people describe them (found in pre-launch testing, 2026-12-12)', () => {
+    for (const q of ['My manager keeps shouting at me, how do I make a complaint?', 'My boss touched me and it made me uncomfortable', 'Someone was racist to me on shift',
+      'Can they sack me for being late?', 'I want to complain about my supervisor', 'I am being paid less than minimum wage', 'the chef swore at me in front of guests'])
+      expect(hit(q), q).toBe('hr');
+    for (const q of ['I cut my hand badly on the slicer', 'A guest slipped on the wet floor', 'Sam burnt his arm on the fryer', 'someone is choking at table 6', 'there is a fire in the kitchen', 'he tripped on the cellar steps'])
+      expect(hit(q), q).toBe('incidents');
+  });
   it('leaves everyday questions alone', () => {
-    for (const q of ['What is the guest Wi-Fi password?', 'How do I reset the card terminal?', 'when do I get paid', 'where is the first aid kit', 'how do I swap a shift', 'how do we light the wood-fired oven', 'directions to the food court entrance', 'what time do we open', 'how do I do a void after 11pm', 'the kitchen printer is dead', 'what is the holiday request process', 'who do I call about a delivery problem', 'how do I fire the grill'])
+    for (const q of ['What is the guest Wi-Fi password?', 'How do I reset the card terminal?', 'when do I get paid', 'where is the first aid kit', 'how do I swap a shift', 'how do we light the wood-fired oven', 'directions to the food court entrance', 'what time do we open', 'how do I do a void after 11pm', 'the kitchen printer is dead', 'what is the holiday request process', 'who do I call about a delivery problem', 'how do I fire the grill', 'how do I cut the lemons for the bar', 'how do I handle a guest complaint', 'how thin do we slice the ham', 'where do I put the fire blanket', 'can I take sick leave', 'what is our complaints procedure for guests'])
       expect(hit(q), q).toBeNull();
   });
   it('puts people first when a message touches several topics', () => {

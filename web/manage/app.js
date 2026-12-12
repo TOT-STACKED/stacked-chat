@@ -109,6 +109,8 @@ function drawShell() {
   const org = state.orgs.find((o) => o.id === state.orgId);
   const role = bestRole(state.memberships, state.orgId, null);
   const best = role || (state.memberships.find((m) => m.orgId === state.orgId) || {}).role;
+  // staff only use Home (which sends them to the chat); settings are for company admins. The screens check again.
+  const navItems = !isManagerAnywhere(state.memberships, state.orgId) ? [] : NAV.filter(([k]) => k !== 'settings' || atLeast(role, 'hq_admin'));
   const orgBox = h('div', { class: 'org' }, avatar(org.name, { square: true }),
     h('div', { class: 'meta' }, h('b', { text: org.name }), h('span', { text: best ? ROLE_LABEL[best] : '' })),
     state.orgs.length > 1 ? chevron() : null,
@@ -121,8 +123,8 @@ function drawShell() {
     h('aside', { class: 'side' },
       h('a', { href: '#/home', 'aria-label': 'Stacked Manage home' }, logo()),
       orgBox,
-      h('nav', { class: 'nav', 'aria-label': 'Main' }, h('span', { class: 'navlabel', text: 'Workspace' }),
-        NAV.map(([k, label]) => h('a', { href: '#/' + k, id: 'nav-' + k, 'aria-label': label, title: label }, tile(k, 28), SHORT[k] ? [h('span', { class: 'lg', text: label }), h('span', { class: 'sh', text: SHORT[k] })] : label))),
+      navItems.length > 1 ? h('nav', { class: 'nav', 'aria-label': 'Main' }, h('span', { class: 'navlabel', text: 'Workspace' }),
+        navItems.map(([k, label]) => h('a', { href: '#/' + k, id: 'nav-' + k, 'aria-label': label, title: label }, tile(k, 28), SHORT[k] ? [h('span', { class: 'lg', text: label }), h('span', { class: 'sh', text: SHORT[k] })] : label))) : null,
       SOON_NAV.length ? h('nav', { class: 'nav soonwrap', 'aria-label': 'Coming next', style: 'margin-top:8px' }, h('span', { class: 'navlabel', text: 'Coming next' }),
         SOON_NAV.map(([k, label]) => h('span', { class: 'soonitem' }, tile(k, 28), label, h('span', { class: 'tag', text: 'Soon' })))) : null,
       h('div', { class: 'grow' }),

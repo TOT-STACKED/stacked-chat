@@ -37,18 +37,20 @@ export function toast(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
 }
 
-/** Open a dialog. `build(close)` returns the body nodes. Esc or a click outside closes it. */
+/** Open a dialog. `build(close)` returns the body nodes. Esc, a click outside, or moving to another page (e.g. the phone's back button) closes it. */
 export function modal(title, build) {
   const root = document.getElementById('modal-root');
   const prev = document.activeElement;
   const overlay = h('div', { class: 'overlay' });
-  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); if (prev && prev.focus) prev.focus(); };
+  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', onNav); if (prev && prev.focus) prev.focus(); };
+  const onNav = () => close();
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   const dlg = h('div', { class: 'dlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
     h('div', { class: 'dlghead' }, h('h2', { text: title }), h('button', { class: 'xbtn', 'aria-label': 'Close', onclick: () => close() }, '×')), build(close));
   overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });
   overlay.append(dlg); root.append(overlay);
   document.addEventListener('keydown', onKey);
+  window.addEventListener('hashchange', onNav);
   const first = dlg.querySelector('input,select,textarea') || dlg.querySelector('button');
   if (first) first.focus();
   return close;

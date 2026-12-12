@@ -47,3 +47,32 @@ describe('the chat knows what a person has to do today (wired through the app)',
     expect(await ask('what is on the south only cellar checklist?')).not.toContain('Check the cellar');
   });
 });
+
+describe('who did it is shown by name', () => {
+  it('checklists and updates come with names for the people on screen only, never the rest of the company', async () => {
+    const repo = new FakeRepo(); const kstore = new FakeKnowledgeStore(); const ops = new FakeOpsStore();
+    const org = repo.addOrg('Acme'); const north = repo.addSite(org, 'North'); const uid = randomUUID(); const mid = randomUUID();
+    kstore.addOrg(org.id, 'acme', 'acme'); kstore.sites.push({ id: north.id, org_id: org.id }); ops.addSite(org.id, north.id);
+    repo.addMember(org, '447700900777@phone.invalid', 'staff', north, uid).display_name = 'Pat Phone';
+    repo.addMember(org, 'boss@a.com', 'owner', null, mid).display_name = 'Olivia Owner';
+    repo.addMember(org, 'bystander@a.com', 'staff', north, randomUUID()).display_name = 'Not On Screen';
+    const app = await buildApp(testConfig, { repo, knowledgeStore: kstore, conversationStore: new FakeConversationStore(), chatModel: new FakeModel(), opsStore: ops, commsStore: new FakeCommsStore(), trainingStore: new FakeTrainingStore(),
+      verifyToken: fakeVerifier({ a: { userId: uid, email: '447700900777@phone.invalid' }, o: { userId: mid, email: 'boss@a.com' } }) });
+    const asOwner = { authorization: 'Bearer o' }; const asStaff = { authorization: 'Bearer a' };
+    const list = (await app.inject({ method: 'POST', url: `/api/v1/orgs/${org.id}/checklists`, headers: asOwner, payload: { title: 'Close', kind: 'closing', items: ['Lock up'] } })).json();
+    await app.inject({ method: 'POST', url: `/api/v1/orgs/${org.id}/announcements`, headers: asOwner, payload: { title: 'New menu', body: 'Starts Monday.' } });
+    const today = (await app.inject({ method: 'GET', url: `/api/v1/chat/checklists?site_id=${north.id}`, headers: asStaff })).json();
+    const item = today.data.find((t: { checklist: { id: string } }) => t.checklist.id === list.id).checklist.items[0].id;
+    await app.inject({ method: 'POST', url: `/api/v1/chat/checklists/${list.id}/tick`, headers: asStaff, payload: { site_id: north.id, item_id: item, done: true } });
+
+    const lists = (await app.inject({ method: 'GET', url: `/api/v1/chat/checklists?site_id=${north.id}`, headers: asStaff })).json();
+    expect(lists.names).toEqual({ '447700900777@phone.invalid': 'Pat Phone' });
+    const updates = (await app.inject({ method: 'GET', url: `/api/v1/chat/updates?site_id=${north.id}`, headers: asStaff })).json();
+    expect(updates.names).toEqual({ 'boss@a.com': 'Olivia Owner' });
+    const board = (await app.inject({ method: 'GET', url: `/api/v1/orgs/${org.id}/checklists/board`, headers: asOwner })).json();
+    expect(board.names).toEqual({ '447700900777@phone.invalid': 'Pat Phone' });
+    const sent = (await app.inject({ method: 'GET', url: `/api/v1/orgs/${org.id}/announcements`, headers: asOwner })).json();
+    expect(sent.names).toEqual({ 'boss@a.com': 'Olivia Owner' });
+    expect(JSON.stringify([lists, updates, board, sent])).not.toContain('Not On Screen');
+  });
+});

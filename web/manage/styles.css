@@ -502,3 +502,7 @@ main:focus{outline:none}
   main:has(select.filter) .ph .actions .chips{flex:1 1 0;min-width:0;display:flex;justify-content:space-between;padding:3px}
   main:has(select.filter) .ph .actions .chips .pill{flex:1 1 0;min-width:0;padding:0 6px;font-size:14px;text-align:center}
 }
+/* iPhone zooms into any box under 16px when tapped. The rule near the top of the 900px block is overridden by .filter's own size above, so repeat it last. */
+@media (max-width:900px){td select,.filter{font-size:16px}}
+/* on a short page (e.g. staff Home) the spare height went to the top bar; give it to the content instead */
+@media (max-width:900px){.shell{grid-template-rows:auto 1fr}}

@@ -381,3 +381,29 @@ describe('012 sensitive topics', () => {
     expect(await q(db, 'select * from sensitive_topic_settings')).toEqual([]);
   });
 });
+
+describe('019 re-lock legacy tables', () => {
+  it('closes the public key out again after access was re-granted and a read policy was added', async () => {
+    const db = await newDb();
+    await db.exec(`insert into venues (id, name, slug, dashboard_token) values ('a0000000-0000-0000-0000-00000000000a', 'Acme', 'acme', 'secret')`);
+    // what was found on production on 2026-12-12: grants back, plus an open read policy on venues
+    await db.exec(`grant all on public.venues, public.venue_members, public.documents, public.conversations to anon, authenticated;
+      create policy "public read" on public.venues for select using (true);`);
+    const leaked = await asRole(db, 'anon', null, () => db.query('select dashboard_token from public.venues'));
+    expect(leaked.rows).toHaveLength(1);
+
+    await db.exec(migrationSql('019_relock_legacy_tables.sql'));
+    for (const t of ['venues', 'venue_members', 'documents', 'conversations']) {
+      await asRole(db, 'anon', null, async () => {
+        await expect(db.query(`select * from public.${t} limit 1`), `anon select ${t}`).rejects.toThrow(/permission denied/);
+      });
+      await asRole(db, 'authenticated', null, async () => {
+        await expect(db.query(`select * from public.${t} limit 1`), `authenticated select ${t}`).rejects.toThrow(/permission denied/);
+      });
+    }
+    expect(await q(db, "select policyname from pg_policies where schemaname = 'public' and tablename = 'venues'")).toEqual([]);
+    // the server (service role) still reads everything
+    const own = await asRole(db, 'service_role', null, () => db.query('select name from public.venues'));
+    expect(own.rows).toHaveLength(1);
+  });
+});

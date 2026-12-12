@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { namesFor, runEmails } from '../../lib/names.js';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { ApiHttpError, forbidden, notFound, unauthorized } from '../../lib/errors.js';
@@ -137,6 +138,7 @@ export async function operationsRoutes(app: FastifyInstance, ctx: Ctx) {
         sites: z.array(z.object({ id: Id, name: z.string() })),
         today: z.array(z.object({ checklist: ChecklistOut, site_id: Id, run: RunOut })),
         recent: z.array(z.object({ date: z.string(), site_id: Id, checklist: ChecklistOut, run: RunOut })),
+        names: z.record(z.string(), z.string()),
       }), 403: ErrorBody, 404: ErrorBody },
     },
   }, async (req) => {
@@ -149,6 +151,7 @@ export async function operationsRoutes(app: FastifyInstance, ctx: Ctx) {
       sites: sites.map((s) => ({ id: s.id, name: s.name })),
       today: today.map((t) => ({ ...t, checklist: view(t.checklist) })),
       recent: recent.map((t) => ({ ...t, checklist: view(t.checklist) })),
+      names: await namesFor(ctx.repo, orgId, [...today, ...recent].flatMap((t) => runEmails(t.run))),
     };
   });
 }

@@ -1,4 +1,6 @@
 import type { FastifyInstance } from 'fastify';
+import { namesFor } from '../../lib/names.js';
+import type { Repo } from '../../lib/repo.js';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { forbidden, notFound } from '../../lib/errors.js';
@@ -8,7 +10,7 @@ import { ErrorBody, Id, SECURITY } from '../schemas.js';
 import { MAX_BODY, MAX_TITLE, type Comms } from './service.js';
 import type { AnnouncementRow } from './store.js';
 
-interface Ctx { comms: Comms | null; gate: (orgId: string) => Promise<void> }
+interface Ctx { comms: Comms | null; gate: (orgId: string) => Promise<void>; repo?: Repo }
 
 const Stats = z.object({ recipients: z.number(), read: z.number(), acked: z.number() });
 export const AnnouncementOut = z.object({
@@ -37,11 +39,11 @@ export async function communicateRoutes(app: FastifyInstance, ctx: Ctx) {
   r.get('/api/v1/orgs/:orgId/announcements', {
     preHandler: app.authenticate,
     schema: { tags: ['communicate'], summary: 'Updates you can see, newest first, with how many people have read each', security: SECURITY, params: z.object({ orgId: Id }),
-      response: { 200: z.object({ data: z.array(AnnouncementOut.extend({ stats: Stats })) }), 403: ErrorBody, 404: ErrorBody } },
+      response: { 200: z.object({ data: z.array(AnnouncementOut.extend({ stats: Stats })), names: z.record(z.string(), z.string()) }), 403: ErrorBody, 404: ErrorBody } },
   }, async (req) => {
     const { orgId } = req.params; const p = userOnly(req); assertOrgAccess(req, orgId);
     const rows = await comms().list(orgId, (a) => canSee(p, orgId, a.site_id));
-    return { data: rows.map((x) => ({ ...view(x.item), stats: x.stats })) };
+    return { data: rows.map((x) => ({ ...view(x.item), stats: x.stats })), names: await namesFor(ctx.repo, orgId, rows.map((x) => x.item.created_by)) };
   });
 
   r.post('/api/v1/orgs/:orgId/announcements', {

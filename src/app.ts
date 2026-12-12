@@ -312,7 +312,7 @@ export async function buildApp(
   await app.register(async (instance) => knowledgeRoutes(instance, { knowledge, gate, aiBudget, files: overrides.storage ?? null, reader: pictureReader }));
   await app.register(async (instance) => brandingRoutes(instance, { store: brandingStore, repo, gate }));
   await app.register(async (instance) => sensitiveRoutes(instance, { settings: sensitiveSettings, gate }));
-  await app.register(async (instance) => communicateRoutes(instance, { comms, gate }));
+  await app.register(async (instance) => communicateRoutes(instance, { comms, gate, repo }));
   await app.register(async (instance) => trainingRoutes(instance, { training, gate, aiBudget, knowledge, drafter: overrides.courseDrafter !== undefined ? overrides.courseDrafter : (config.ANTHROPIC_API_KEY ? createAnthropicCourseDrafter({ apiKey: config.ANTHROPIC_API_KEY, model: config.CHAT_MODEL }) : null) }));
   await app.register(async (instance) => phoneAuthRoutes(instance, { phoneAuth, now: overrides.now ? () => overrides.now!().getTime() : undefined }));
   await app.register(async (instance) => supportRoutes(instance, { support }));

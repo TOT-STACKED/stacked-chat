@@ -1,43 +1,46 @@
-# CLAUDE.md — Stacked Chat redesign implementation
+# CLAUDE.md
 
-You are implementing a redesign of Stacked Chat. Everything you need is in this folder.
+Guidance for Claude Code in this repository. The full design is in `ARCHITECTURE.md`; billing setup is in `docs/BILLING.md`.
 
 ## What this is
 
-- `README.md` — full design spec (screens, layout, tokens, interactions)
-- `Stacked Chat.html` + `app/*.jsx` — runnable HTML prototype, your source of truth
-- `assets/` — brand SVGs (wordmark, bowls mark)
-- `colors_and_type.css` — design tokens from the Stacked brand system
+Stacked Chat: AI knowledge, checklists, updates and training for UK hospitality operators, sold per venue (£45, £39 each from 5 venues, £79 for large venues). Live at https://stackedchat.io.
 
-The HTML is a **reference**, not shippable code. Your job is to recreate it in this repo using its existing stack.
+- `/start/`: owner self-serve sign-up (30-day trial, no card)
+- `/chat/`: the staff app. Answers come only from the company's own knowledge.
+- `/manage/`: the customer admin. Home, Knowledge, People, Insights, Operations, Communicate, Training and Settings (including Billing).
+- `/console/`: Stacked staff only (`STACKED_STAFF_EMAILS`)
+- `/api/v1/*`: the API (OpenAPI at `/api/v1/openapi.json`)
 
-## Ground rules
+## Layout
 
-1. **Do not copy the HTML files into `src/`.** Keep them as references. Build fresh React components that match.
-2. **Use this repo's existing patterns** — routing, component library, state management, design tokens. If the repo has `<Button>`, use it. If it uses Tailwind, port tokens into `tailwind.config`. If it uses CSS vars, copy them from `colors_and_type.css`.
-3. **Preserve the three novel moments exactly** — they are the soul of the redesign:
-   - **Stack Constellation** (Triage home): 6-col grid of site cells, pulsing status pips, 6 vertical vendor bars per cell, big score number
-   - **Diagnostic Timeline** (Issue screen): 7-step horizontal scrubber at top, click any step to see its evidence below
-   - **Handoff Baton-Pass** (Handoff screen): 3 recipient cards + read-only attached chart with permission checkboxes
-4. **Match copy verbatim** — the voice is operator-first, hospitality-native. Don't rewrite it generic.
+- `server.js` (~90 lines): the front door. It hands the routes above to the TypeScript app.
+  - **It passes an explicit allow-list of env vars.** A new setting in `src/config.ts` is silently dropped unless it is also listed there; `tests/server-config.test.ts` catches this.
+  - The old widget and admin were retired. They are at git tag `legacy-chat-widget`.
+- `src/`: Fastify + zod. `app.ts` wires the modules, `config.ts` holds the env schema, `lib/` has infrastructure, and each feature lives in `modules/<feature>/` (routes, service, store).
+- `web/`: plain HTML/CSS/JS for chat, manage, console and start. There is no bundler; Manage helpers in `web/manage/*.js` are shared by the other apps.
+- `supabase/migrations/`: numbered SQL. **Chris applies them in the Supabase SQL editor.** Never ask him to run the Supabase CLI. Commit, push, and tell him which file to run.
+- `tests/`: Vitest.
+  - Postgres-level tests use PGlite (`tests/db/`).
+  - API tests use Fastify inject with in-memory fakes (`src/testing/`).
 
-## Suggested order
+## Commands
 
-1. Port design tokens from `colors_and_type.css` into the repo's token system. Verify colors render.
-2. Build the **AppShell** (sidebar + topbar) against your real router. No screens inside yet.
-3. Build **TriageScreen**. Get the constellation grid pixel-perfect before moving on — it's the hardest.
-4. Build **IssueScreen** with the scrubbable timeline. Wire to real issue data.
-5. Build **HandoffScreen**.
-6. Build the lighter screens (Health, Runbooks, Sites, Widget preview) in any order.
-7. Replace mock data with real data sources. Keep the data shapes defined in `README.md` as your contract.
+```bash
+npm install                 # also compiles src/ to dist/ (postinstall)
+npm test                    # vitest
+npm run typecheck
+npm run build && node dist/dev-server.js   # local preview on :4300 with sample data; sign in as any role, texts at /__dev/last-sms
+```
 
-## Don'ts
+## Rules of the road
 
-- Don't ship the Tweaks panel — it's a design-time affordance, not a product feature.
-- Don't add loaders/skeletons yet; match the design first, then add states.
-- Don't swap the serif display font — Fraunces is intentional, it's the brand.
-- Don't dim the orange. The `--stacked-orange-500` is exactly the brand spec.
-
-## When in doubt
-
-Open `Stacked Chat.html` in a browser. The prototype is the spec.
+- **Deploys:** pushing `main` deploys Render (stackedchat.io). Railway (stacked-chat-production.up.railway.app) is staging and shares the same database. Env vars for the live site go on **Render**.
+- **Database access:** the server reaches Supabase only with the service-role key. The public (anon) key must not be able to read or write tenant tables; migrations 002 and 019 enforce this.
+- **Mobile first:** most users are on phones.
+  - Check screens at 375px.
+  - Form controls need to be 16px or larger, or iPhone zooms in.
+  - Tap targets should be about 44px.
+  - Icon-only buttons need a label.
+- **Sensitive topics** (`src/modules/sensitive/topics.ts`) are plain keyword rules. When adding a pattern, add the phrase to `tests/sensitive.test.ts`, plus an everyday question it must not catch.
+- **Copy:** plain British English. Reviews of a venue's tech stack are called "Intelligence" in anything customers see.

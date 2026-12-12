@@ -24,7 +24,7 @@ export async function renderCommunicate(main, ctx) {
     st.loading = true; st.error = null; draw();
     try {
       const [a, s, t] = await Promise.all([api.get(base), api.get(`/api/v1/orgs/${orgId}/sites`), api.get(`/api/v1/orgs/${orgId}/teams`)]);
-      st.items = a.data; st.sites = s.data; st.teams = t.data;
+      st.items = a.data; st.names = a.names || {}; st.sites = s.data; st.teams = t.data;
     } catch (e) { st.error = e.message; }
     st.loading = false; draw();
   }
@@ -49,7 +49,7 @@ export async function renderCommunicate(main, ctx) {
     const pct = a.stats.recipients ? Math.round((a.stats.read / a.stats.recipients) * 100) : 0;
     return h('article', { class: 'card upcard' },
       h('div', { class: 'uptop' }, h('b', { text: a.title }), h('span', { class: 'badge role-staff', text: audience(a) })),
-      h('span', { class: 'muted', style: 'font-size:13px', text: `${when(a.created_at)} · ${who(a.created_by)}` }),
+      h('span', { class: 'muted', style: 'font-size:13px', text: `${when(a.created_at)} · ${who(a.created_by, st.names)}` }),
       h('p', { class: 'upbody', text: a.body }),
       h('div', { class: 'bar', role: 'progressbar', 'aria-label': `${a.title}: read by ${a.stats.read} of ${a.stats.recipients}`, 'aria-valuenow': String(pct), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('div', { style: `width:${pct}%` })),
       h('div', { class: 'upfoot' }, h('span', { class: 'muted', text: a.stats.recipients ? `Read by ${a.stats.read} of ${a.stats.recipients}${a.requires_ack ? ` · ${a.stats.acked} confirmed` : ''}` : 'Nobody to send this to yet' }),
@@ -63,7 +63,7 @@ export async function renderCommunicate(main, ctx) {
         try {
           const d = await api.get(`${base}/${a.id}/readers`); clear(body);
           body.append(
-            h('span', { class: 'muted', style: 'font-size:13px', text: `${audience(d.item)} · ${when(d.item.created_at)} · ${who(d.item.created_by)}` }),
+            h('span', { class: 'muted', style: 'font-size:13px', text: `${audience(d.item)} · ${when(d.item.created_at)} · ${who(d.item.created_by, st.names)}` }),
             h('p', { class: 'upfull', text: d.item.body }),
             h('div', { class: 'muted', text: d.stats.recipients ? `Read by ${d.stats.read} of ${d.stats.recipients}${d.item.requires_ack ? ` · ${d.stats.acked} confirmed` : ''}` : 'Nobody to send this to yet' }),
             d.people.length ? h('div', { class: 'card scroll', style: 'max-height:280px;overflow:auto' }, h('table', { style: 'min-width:0' }, h('tbody', null, d.people.map((p) => h('tr', null,

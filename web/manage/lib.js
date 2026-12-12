@@ -55,7 +55,8 @@ const PHONE_KEY = /^(\d{8,15})@phone\.invalid$/i;
 /** How to show how to reach someone: their mobile number if they sign in with one, otherwise their email. */
 export function contactOf(m) { return m.phone ? formatPhone(m.phone) : PHONE_KEY.test(m.email || '') ? formatPhone('+' + m.email.split('@')[0]) : m.email; }
 /** A person's sign-in address as a short, readable name for places that only have the address ("done by …"). */
-export function whoIs(email) { const e = String(email || ''); return PHONE_KEY.test(e) ? formatPhone('+' + e.split('@')[0]) : e.split('@')[0]; }
+/** Who did something: their name when the server sent one (names is keyed by lower-cased email), else a short form of the email or number. */
+export function whoIs(email, names) { const e = String(email || ''); const n = names && names[e.toLowerCase()]; if (n) return n; return PHONE_KEY.test(e) ? formatPhone('+' + e.split('@')[0]) : e.split('@')[0]; }
 
 /** "Amy Smith 07700 900123" or "Amy Smith, 07700 900123" per line, so a manager can paste a list. Names are needed to tell people apart. */
 export function parsePeople(text) {

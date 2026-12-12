@@ -29,7 +29,7 @@ export async function renderOperations(main, ctx) {
   }
 
   function status(run, list) {
-    if (run.completed_at) return h('span', { class: 'status' }, h('span', { class: 'dot active' }), `Done ${timeText(run.completed_at)} by ${who(run.completed_by)}`);
+    if (run.completed_at) return h('span', { class: 'status' }, h('span', { class: 'dot active' }), `Done ${timeText(run.completed_at)} by ${who(run.completed_by, st.board && st.board.names)}`);
     const late = list && pastDue(list);
     if (run.started) return h('span', { class: 'status' }, h('span', { class: `dot ${late ? 'late' : 'invited'}` }), `${run.done} of ${run.total} ticked${late ? `, was due by ${list.due_time}` : ''}`);
     return h('span', { class: 'status' }, h('span', { class: `dot ${late ? 'late' : ''}` }), late ? `Overdue, was due by ${list.due_time}` : 'Not started');

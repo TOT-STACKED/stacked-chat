@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { namesFor, runEmails } from '../../lib/names.js';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { ApiHttpError, forbidden, notFound } from '../../lib/errors.js';
@@ -149,14 +150,17 @@ export async function chatRoutes(app: FastifyInstance, ctx: Ctx) {
     return { orgId: site.org_id, siteId, email: p.email };
   }
   const Today = z.object({ checklist: ChecklistOut, run: RunOut });
+  /** display names for the emails on screen, keyed by lower-cased email */
+  const Names = z.record(z.string(), z.string());
   const todayOut = (t: z.infer<typeof Today>) => ({ checklist: t.checklist, run: t.run });
 
   r.get('/api/v1/chat/checklists', {
     preHandler: app.authenticate,
-    schema: { tags: ['chat'], summary: "Today's checklists for a venue, with what has been ticked", security: SECURITY, querystring: z.object({ site_id: Id }), response: { 200: z.object({ data: z.array(Today) }), 403: ErrorBody, 404: ErrorBody } },
+    schema: { tags: ['chat'], summary: "Today's checklists for a venue, with what has been ticked", security: SECURITY, querystring: z.object({ site_id: Id }), response: { 200: z.object({ data: z.array(Today), names: Names }), 403: ErrorBody, 404: ErrorBody } },
   }, async (req) => {
     const who = await siteAccess(userOnly(req), req.query.site_id);
-    return { data: (await opsSvc().today(who.orgId, who.siteId)).map(todayOut) };
+    const data = (await opsSvc().today(who.orgId, who.siteId)).map(todayOut);
+    return { data, names: await namesFor(ctx.repo, who.orgId, [...data.flatMap((t) => runEmails(t.run)), who.email]) };
   });
 
   r.post('/api/v1/chat/checklists/:id/tick', {
@@ -186,11 +190,11 @@ export async function chatRoutes(app: FastifyInstance, ctx: Ctx) {
   const commsSvc = () => { if (!ctx.comms) throw notFound('Updates are not available'); return ctx.comms; };
   r.get('/api/v1/chat/updates', {
     preHandler: app.authenticate,
-    schema: { tags: ['chat'], summary: 'Updates sent to you and your venue, newest first', security: SECURITY, querystring: z.object({ site_id: Id }), response: { 200: z.object({ data: z.array(FeedOut), unread: z.number() }), 403: ErrorBody, 404: ErrorBody } },
+    schema: { tags: ['chat'], summary: 'Updates sent to you and your venue, newest first', security: SECURITY, querystring: z.object({ site_id: Id }), response: { 200: z.object({ data: z.array(FeedOut), unread: z.number(), names: Names }), 403: ErrorBody, 404: ErrorBody } },
   }, async (req) => {
     const who = await whoAsks(userOnly(req), req.query.site_id);
     const data = await commsSvc().feed({ orgId: who.orgId, siteId: who.siteId, email: who.email, teamIds: who.teamIds });
-    return { data, unread: data.filter((d) => !d.read_at || (d.requires_ack && !d.acked_at)).length };
+    return { data, unread: data.filter((d) => !d.read_at || (d.requires_ack && !d.acked_at)).length, names: await namesFor(ctx.repo, who.orgId, data.map((d) => d.created_by)) };
   });
 
   r.post('/api/v1/chat/updates/:id/read', {
