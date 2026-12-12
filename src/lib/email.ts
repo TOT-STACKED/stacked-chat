@@ -64,7 +64,7 @@ export function welcomeEmail(o: { to: string; name?: string | null; orgName: str
     ['3', 'Ask it a question', 'Try it yourself. Every answer comes from your own documents and names its source.', '#FFC090'],
   ];
   const text = `${line}\n\n${how}\n\n${o.url}\n\nGetting started\n${steps.map(([n, t, d]) => `${n}. ${t}: ${d}`).join('\n')}\n\nIf you didn't ask for this, you can ignore this email and nothing will happen.\n\nStacked`;
-  const logo = `${siteOrigin(o.url)}/manage/assets/logo-stacked.png`;
+  const logo = `${siteOrigin(o.url)}/manage/assets/logo-stacked-chat-email.png`; // 600x129, shown at 200px wide so it is sharp on retina screens
   const font = "font-family:'DM Sans',Arial,Helvetica,sans-serif";
   // Email apps strip the `background` shorthand. Every fill is set three ways (bgcolor attribute, background-color property) on a table cell, and text never relies on a fill it might lose.
   const fill = (hex: string) => `bgcolor="${hex}" style="background-color:${hex}`;
@@ -75,7 +75,7 @@ export function welcomeEmail(o: { to: string; name?: string | null; orgName: str
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">Your 30-day free trial for ${esc(o.orgName)} has started. No card needed.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" ${fill('#F1F0E9')};padding:28px 12px">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px">
-<tr><td style="padding:0 8px 18px"><img src="${esc(logo)}" width="130" alt="Stacked" style="display:block;border:0;height:auto"></td></tr>
+<tr><td style="padding:0 8px 18px"><img src="${esc(logo)}" width="200" height="43" alt="Stacked Chat" style="display:block;border:0;width:200px;height:43px"></td></tr>
 <tr><td ${fill('#FF5014')};border-radius:28px 28px 0 0;padding:32px 32px 28px;${font}">
 <div style="font-family:'Arial Black',Arial,Helvetica,sans-serif;font-size:30px;line-height:1.05;text-transform:uppercase;color:#FFFFFF;font-weight:900">Welcome to Stacked Chat</div>
 <div style="font-size:16px;line-height:1.5;color:#FFFFFF;padding-top:12px">Your 30-day free trial has started.</div></td></tr>
