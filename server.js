@@ -6,6 +6,7 @@
 // shows the marketing site from Framer (MARKETING_SITE_URL) for every other page, falling back to the sign-up
 // page for the front page (/), and redirects the old addresses (/app, /admin) to their replacements.
 const http = require('http');
+const { applySeo } = require('./marketing-seo');
 const PORT = process.env.PORT || 8080;
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://yuzlfocqovwhqdpitvxj.supabase.co';
 const SUPABASE_KEY = process.env.SUPABASE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl1emxmb2Nxb3Z3aHFkcGl0dnhqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzIyODE3OTgsImV4cCI6MjA4Nzg1Nzc5OH0.zN_GOXI8MI9isqnVRCZvxAmU1ZyXIfWvq-P3SkSh4Vk';
@@ -75,7 +76,10 @@ async function marketingPage(req, res, url) {
   if (/^(text\/html|application\/xml|text\/xml|text\/plain)/.test(headers['content-type'] || '')) {
     let text = body.toString('utf8').split(MARKETING_SITE_URL).join(PUBLIC_ORIGIN);
     // Framer sometimes publishes a page with a fixed desktop viewport (width=1200); the site is responsive, so use the phone's width
-    if (headers['content-type'].startsWith('text/html')) text = text.replace(/(<meta name="viewport" content=")width=\d+[^"]*"/i, '$1width=device-width, initial-scale=1"');
+    if (headers['content-type'].startsWith('text/html')) {
+      text = text.replace(/(<meta name="viewport" content=")width=\d+[^"]*"/i, '$1width=device-width, initial-scale=1"');
+      text = applySeo(text, url, PUBLIC_ORIGIN); // titles, descriptions, share image and icons: see marketing-seo.js
+    }
     body = Buffer.from(text);
   }
   headers['Content-Length'] = body.length;

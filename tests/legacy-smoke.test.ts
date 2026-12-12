@@ -69,7 +69,7 @@ describe('the marketing site (Framer) behind stackedchat.io', () => {
   let site = '';
   beforeAll(async () => {
     upstream = createServer((req, res) => {
-      if (req.url === '/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': 'framer=1' }); res.end(`<meta name="viewport" content="width=1200"><link rel="canonical" href="${up}/"><a href="${up}/pricing">Pricing</a>`); return; }
+      if (req.url === '/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': 'framer=1' }); res.end(`<html><head><title>My Framer Site</title><meta name="description" content="Made with Framer"><meta property="og:title" content="My Framer Site"><link href="https://framerusercontent.com/sites/icons/default-favicon-light.v1.png" rel="icon" media="(prefers-color-scheme: light)"><meta name="viewport" content="width=1200"><link rel="canonical" href="${up}/"></head><body><a href="${up}/pricing">Pricing</a></body></html>`); return; }
       if (req.url === '/old') { res.writeHead(301, { Location: `${up}/pricing` }); res.end(); return; }
       if (req.url === '/boom') { res.writeHead(502); res.end('bad'); return; }
       res.writeHead(404, { 'Content-Type': 'text/html' }); res.end('missing');
@@ -90,6 +90,16 @@ describe('the marketing site (Framer) behind stackedchat.io', () => {
     expect(html).toContain('href="https://stackedchat.io/pricing"');
     expect(html).not.toContain(up);
     expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">');
+  });
+  it('gives each marketing page its own title, description, share image and icons', async () => {
+    const html = await (await fetch(site + '/')).text();
+    expect(html).toContain('<title>Stacked Chat | The AI staff app for UK hospitality teams</title>');
+    expect(html).toMatch(/<meta name="description" content="Your team asks, Stacked Chat answers[^"]*">/);
+    expect(html).toContain('<meta property="og:image" content="https://stackedchat.io/manage/assets/og-stacked-chat.png">');
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
+    expect(html).toContain('href="/manage/assets/favicon.svg"');
+    expect(html).toContain('"@type":"SoftwareApplication"');
+    expect(html).not.toContain('framerusercontent.com/sites/icons');
   });
   it('passes redirects and 404s through, rewritten', async () => {
     const r = await fetch(site + '/old', { redirect: 'manual' });
@@ -116,6 +126,7 @@ describe('fail-safe: the host health check never depends on the app loading', ()
   it('boots and answers /health when dist/ is missing entirely', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'sc-nodist-'));
     copyFileSync('server.js', join(dir, 'server.js'));
+    copyFileSync('marketing-seo.js', join(dir, 'marketing-seo.js'));
     const port = 4600 + Math.floor(Math.random() * 300);
     const p = await boot(dir, {}, port);
     try {
