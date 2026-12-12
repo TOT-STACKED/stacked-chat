@@ -1,5 +1,7 @@
 import { execSync, spawn, type ChildProcess } from 'node:child_process';
 import { copyFileSync, mkdtempSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -56,6 +58,56 @@ describe('the front door', () => {
       ['POST', '/history'], ['POST', '/save-conversation'], ['POST', '/venues'], ['POST', '/kb-upload'], ['GET', '/cron/digest'], ['GET', '/report'], ['GET', '/debug/env-check']] as const) {
       expect((await fetch(base + p, { method: m, redirect: 'manual' })).status, `${m} ${p}`).toBe(404);
     }
+  });
+});
+
+describe('the marketing site (Framer) behind stackedchat.io', () => {
+  // a stand-in for Framer: a homepage that links to itself, a redirect, a 404 and a page that errors
+  let upstream: Server;
+  let up = '';
+  let p: ChildProcess | undefined;
+  let site = '';
+  beforeAll(async () => {
+    upstream = createServer((req, res) => {
+      if (req.url === '/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': 'framer=1' }); res.end(`<link rel="canonical" href="${up}/"><a href="${up}/pricing">Pricing</a>`); return; }
+      if (req.url === '/old') { res.writeHead(301, { Location: `${up}/pricing` }); res.end(); return; }
+      if (req.url === '/boom') { res.writeHead(502); res.end('bad'); return; }
+      res.writeHead(404, { 'Content-Type': 'text/html' }); res.end('missing');
+    });
+    await new Promise<void>((r) => upstream.listen(0, '127.0.0.1', () => r()));
+    up = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+    const port = 5200 + Math.floor(Math.random() * 300);
+    p = await boot(process.cwd(), { MARKETING_SITE_URL: up + '/', PUBLIC_URL: 'https://stackedchat.io' }, port);
+    site = `http://127.0.0.1:${port}`;
+  });
+  afterAll(() => { p?.kill(); upstream?.close(); });
+
+  it('shows the Framer homepage, with its links pointing at stackedchat.io', async () => {
+    const res = await fetch(site + '/');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('set-cookie')).toBeNull(); // only safe headers are passed on
+    const html = await res.text();
+    expect(html).toContain('href="https://stackedchat.io/pricing"');
+    expect(html).not.toContain(up);
+  });
+  it('passes redirects and 404s through, rewritten', async () => {
+    const r = await fetch(site + '/old', { redirect: 'manual' });
+    expect([r.status, r.headers.get('location')]).toEqual([301, 'https://stackedchat.io/pricing']);
+    expect((await fetch(site + '/nope')).status).toBe(404);
+  });
+  it('keeps the app, old invite links and old addresses working', async () => {
+    for (const path of ['/start/', '/chat/', '/manage/']) expect((await fetch(site + path)).status, path).toBe(200);
+    const join = await fetch(site + '/?join=abc', { redirect: 'manual' });
+    expect([join.status, join.headers.get('location')]).toEqual([302, '/start/']);
+    const app = await fetch(site + '/app', { redirect: 'manual' });
+    expect(app.headers.get('location')).toBe('/chat/');
+  });
+  it('falls back when Framer fails: the front page goes to sign-up', async () => {
+    expect((await fetch(site + '/boom')).status).toBe(404);
+    upstream.close(); upstream.closeAllConnections();
+    await new Promise((r) => setTimeout(r, 50));
+    const res = await fetch(site + '/', { redirect: 'manual' });
+    expect([res.status, res.headers.get('location')]).toEqual([302, '/start/']);
   });
 });
 

@@ -3,7 +3,8 @@
 //   /console/  Stacked staff
 //   /api/v1/*  the API                 /billing/webhook (Stripe)        /healthz   deep health check
 // This file only starts the server, hands those addresses to the compiled app, answers /health for the host,
-// and redirects the front page (/) to the sign-up page, and the old addresses (/app, /admin) to their replacements.
+// shows the marketing site from Framer (MARKETING_SITE_URL) for every other page, falling back to the sign-up
+// page for the front page (/), and redirects the old addresses (/app, /admin) to their replacements.
 const http = require('http');
 const PORT = process.env.PORT || 8080;
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://yuzlfocqovwhqdpitvxj.supabase.co';
@@ -51,6 +52,33 @@ async function initModern() {
 
 const redirect = (res, to) => { res.writeHead(302, { Location: to, 'Cache-Control': 'no-store' }); res.end(); };
 
+// ─── MARKETING SITE (FRAMER) ────────────────────────────────────────────────────────────────────────────────
+// With MARKETING_SITE_URL set (the Framer site's own address, e.g. https://stacked-chat.framer.website), every
+// GET the app does not own (the homepage, /pricing, /sitemap.xml...) is fetched from Framer and shown here, so
+// stackedchat.io keeps the app, the Stripe webhook and every invite link, and the homepage is edited in Framer.
+// Unset, or if Framer cannot be reached, the front page falls back to the trial sign-up as before.
+const MARKETING_SITE_URL = (process.env.MARKETING_SITE_URL || '').replace(/\/+$/, '');
+const PUBLIC_ORIGIN = (process.env.PUBLIC_URL || 'https://stackedchat.io').replace(/\/+$/, '');
+const PASS_HEADERS = ['content-type', 'cache-control', 'etag', 'last-modified', 'vary', 'content-language'];
+async function marketingPage(req, res, url) {
+  if (!MARKETING_SITE_URL) return false;
+  let up;
+  try { up = await fetch(MARKETING_SITE_URL + url, { headers: { 'User-Agent': req.headers['user-agent'] || 'stackedchat.io', Accept: req.headers.accept || '*/*' }, redirect: 'manual', signal: AbortSignal.timeout(8000) }); }
+  catch (e) { console.error('[marketing] Framer unreachable:', e && e.message); return false; }
+  if (up.status >= 500) return false;
+  const headers = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' };
+  for (const k of PASS_HEADERS) { const v = up.headers.get(k); if (v) headers[k] = v; }
+  const loc = up.headers.get('location');
+  if (loc) headers.Location = loc.split(MARKETING_SITE_URL).join(PUBLIC_ORIGIN);
+  let body = Buffer.from(await up.arrayBuffer());
+  // links, canonical and share tags in Framer's pages name Framer's address: point them here instead
+  if (/^(text\/html|application\/xml|text\/xml|text\/plain)/.test(headers['content-type'] || '')) body = Buffer.from(body.toString('utf8').split(MARKETING_SITE_URL).join(PUBLIC_ORIGIN));
+  headers['Content-Length'] = body.length;
+  res.writeHead(up.status, headers);
+  res.end(req.method === 'HEAD' ? undefined : body);
+  return true;
+}
+
 const server = http.createServer(async (req, res) => {
   const url = req.url || '/';
 
@@ -70,12 +98,16 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' || req.method === 'HEAD') {
     // browsers ask for /favicon.ico by default; the pages declare their own icon, this covers the rest
     if (url === '/favicon.ico') return redirect(res, '/manage/assets/favicon-32.png');
-    // the front page is where a business owner starts a trial (staff and managers have sign-in links on it)
-    if (url === '/' || url.startsWith('/?')) return redirect(res, '/start/');
     // the old chat widget and operator app
     if (url === '/app' || url === '/app/' || url.startsWith('/app#') || url.startsWith('/app?')) return redirect(res, '/chat/');
     // the old admin dashboard
     if (url === '/admin' || url === '/admin/' || url.startsWith('/admin?')) return redirect(res, '/console/');
+    // old invite links (/?join=...) always went to the trial sign-up, and still do
+    if (url.startsWith('/?join=') || url.includes('&join=')) return redirect(res, '/start/');
+    // the homepage and any other marketing page, from Framer
+    if (await marketingPage(req, res, url)) return;
+    // no marketing site: the front page is where a business owner starts a trial
+    if (url === '/' || url.startsWith('/?')) return redirect(res, '/start/');
   }
 
   res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found');
