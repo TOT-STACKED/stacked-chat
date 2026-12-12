@@ -69,7 +69,7 @@ describe('the marketing site (Framer) behind stackedchat.io', () => {
   let site = '';
   beforeAll(async () => {
     upstream = createServer((req, res) => {
-      if (req.url === '/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': 'framer=1' }); res.end(`<link rel="canonical" href="${up}/"><a href="${up}/pricing">Pricing</a>`); return; }
+      if (req.url === '/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': 'framer=1' }); res.end(`<meta name="viewport" content="width=1200"><link rel="canonical" href="${up}/"><a href="${up}/pricing">Pricing</a>`); return; }
       if (req.url === '/old') { res.writeHead(301, { Location: `${up}/pricing` }); res.end(); return; }
       if (req.url === '/boom') { res.writeHead(502); res.end('bad'); return; }
       res.writeHead(404, { 'Content-Type': 'text/html' }); res.end('missing');
@@ -89,6 +89,7 @@ describe('the marketing site (Framer) behind stackedchat.io', () => {
     const html = await res.text();
     expect(html).toContain('href="https://stackedchat.io/pricing"');
     expect(html).not.toContain(up);
+    expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">');
   });
   it('passes redirects and 404s through, rewritten', async () => {
     const r = await fetch(site + '/old', { redirect: 'manual' });

@@ -72,7 +72,12 @@ async function marketingPage(req, res, url) {
   if (loc) headers.Location = loc.split(MARKETING_SITE_URL).join(PUBLIC_ORIGIN);
   let body = Buffer.from(await up.arrayBuffer());
   // links, canonical and share tags in Framer's pages name Framer's address: point them here instead
-  if (/^(text\/html|application\/xml|text\/xml|text\/plain)/.test(headers['content-type'] || '')) body = Buffer.from(body.toString('utf8').split(MARKETING_SITE_URL).join(PUBLIC_ORIGIN));
+  if (/^(text\/html|application\/xml|text\/xml|text\/plain)/.test(headers['content-type'] || '')) {
+    let text = body.toString('utf8').split(MARKETING_SITE_URL).join(PUBLIC_ORIGIN);
+    // Framer sometimes publishes a page with a fixed desktop viewport (width=1200); the site is responsive, so use the phone's width
+    if (headers['content-type'].startsWith('text/html')) text = text.replace(/(<meta name="viewport" content=")width=\d+[^"]*"/i, '$1width=device-width, initial-scale=1"');
+    body = Buffer.from(text);
+  }
   headers['Content-Length'] = body.length;
   res.writeHead(up.status, headers);
   res.end(req.method === 'HEAD' ? undefined : body);
