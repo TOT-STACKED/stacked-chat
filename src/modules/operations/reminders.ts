@@ -2,6 +2,7 @@ import { checklistReminderEmail, type Mailer } from '../../lib/email.js';
 import type { MemberRow, Repo } from '../../lib/repo.js';
 import { ukDate } from './service.js';
 import type { ChecklistRow, OpsStore } from './store.js';
+import type { Push } from '../push/service.js';
 
 /** A reminder goes out from the due time, but not if the server was away so long that it would be stale. */
 export const REMIND_WINDOW_MINUTES = 180;
@@ -29,12 +30,12 @@ export function recipientsFor(members: MemberRow[], siteId: string): string[] {
   return siteManagers.length ? siteManagers : pick(active.filter((m) => m.site_id === null && (m.role === 'owner' || m.role === 'hq_admin')));
 }
 
-export function createReminders(deps: { store: OpsStore; repo: Repo; mailer: Mailer | null; publicUrl: string; now?: () => Date; log?: { warn: (o: object, m: string) => void } }) {
+export function createReminders(deps: { store: OpsStore; repo: Repo; mailer: Mailer | null; push?: Push | null; publicUrl: string; now?: () => Date; log?: { warn: (o: object, m: string) => void } }) {
   const now = () => (deps.now ? deps.now() : new Date());
 
   /** One pass. Safe to run often and from several servers: the first to claim a (checklist, venue, day) sends it. */
   async function run(): Promise<{ checked: number; sent: number }> {
-    if (!deps.mailer) return { checked: 0, sent: 0 };
+    if (!deps.mailer && !deps.push) return { checked: 0, sent: 0 };
     const t = now(); const date = ukDate(t); const clock = ukClock(t);
     let checked = 0; let sent = 0;
     const members = new Map<string, MemberRow[]>(); const sites = new Map<string, Awaited<ReturnType<Repo['listSites']>>>();
@@ -50,7 +51,9 @@ export function createReminders(deps: { store: OpsStore; repo: Repo; mailer: Mai
         if (!(await deps.store.claimReminder(l.id, site.id, date))) continue;
         if (!members.has(l.org_id)) members.set(l.org_id, await deps.repo.listMembers(l.org_id));
         const done = Object.keys(runRow?.ticks ?? {}).filter((k) => l.items.some((i) => i.id === k)).length;
-        for (const to of recipientsFor(members.get(l.org_id)!, site.id)) {
+        const who = recipientsFor(members.get(l.org_id)!, site.id);
+        if (deps.push) sent += await deps.push.notify(l.org_id, who, { title: `${l.title} not finished`, body: `${site.name}: ${done} of ${l.items.length} ticked, due by ${l.due_time}.`, url: '/chat/#checklists', tag: `remind-${l.id}-${site.id}` });
+        if (deps.mailer) for (const to of who) {
           const r = await deps.mailer.send(checklistReminderEmail({ to, checklist: l.title, venue: site.name, due: l.due_time, done, total: l.items.length, url: `${deps.publicUrl.replace(/\/$/, '')}/manage/#/operations` }));
           if (r === 'sent') sent++; else deps.log?.warn({ checklist: l.id, site: site.id, result: r }, 'checklist reminder not sent');
         }

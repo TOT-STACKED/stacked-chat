@@ -51,14 +51,14 @@ export async function communicateRoutes(app: FastifyInstance, ctx: Ctx) {
     schema: {
       tags: ['communicate'], summary: 'Send an update to the company, a venue or a team', security: SECURITY, params: z.object({ orgId: Id }),
       body: z.object({ title: Title, body: Body, site_id: Id.nullable().optional(), team_id: Id.nullable().optional(), requires_ack: z.boolean().optional(), email: z.boolean().optional() }),
-      response: { 201: AnnouncementOut.extend({ emailed: z.number() }), 400: ErrorBody, 402: ErrorBody, 403: ErrorBody, 404: ErrorBody },
+      response: { 201: AnnouncementOut.extend({ emailed: z.number(), pushed: z.number() }), 400: ErrorBody, 402: ErrorBody, 403: ErrorBody, 404: ErrorBody },
     },
   }, async (req, reply) => {
     const { orgId } = req.params; const p = userOnly(req); assertOrgAccess(req, orgId); await ctx.gate(orgId);
     const aud = await comms().audienceFor(orgId, { site_id: req.body.site_id ?? null, team_id: req.body.team_id ?? null });
     if (!canWrite(p, orgId, aud.site_id)) throw forbidden(aud.site_id ? 'You cannot send updates to this venue' : 'Only company admins can send updates to the whole company');
     const out = await comms().create(orgId, { ...req.body, by: p.email, byName: byName(p) });
-    reply.status(201); return { ...view(out.item), emailed: out.emailed };
+    reply.status(201); return { ...view(out.item), emailed: out.emailed, pushed: out.pushed };
   });
 
   r.patch('/api/v1/orgs/:orgId/announcements/:id', {

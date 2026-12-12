@@ -2,6 +2,7 @@ import { announcementEmail, type Mailer } from '../../lib/email.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import type { MemberRow, Repo, TeamRow } from '../../lib/repo.js';
 import type { AnnouncementRow, CommsStore, ReadRow } from './store.js';
+import type { Push } from '../push/service.js';
 
 export const MAX_TITLE = 120;
 export const MAX_BODY = 3000;
@@ -35,7 +36,7 @@ export function visibleTo(a: Audience, who: { siteId: string; teamIds: string[] 
   return a.site_id === null || a.site_id === who.siteId;
 }
 
-export function createComms(deps: { store: CommsStore; repo: Repo; mailer?: Mailer | null; publicUrl: string; now?: () => Date }) {
+export function createComms(deps: { store: CommsStore; repo: Repo; mailer?: Mailer | null; push?: Push | null; publicUrl: string; now?: () => Date }) {
   const { store, repo } = deps; const now = () => (deps.now ? deps.now() : new Date());
 
   async function audienceFor(orgId: string, a: { site_id?: string | null; team_id?: string | null }): Promise<Audience> {
@@ -59,19 +60,24 @@ export function createComms(deps: { store: CommsStore; repo: Repo; mailer?: Mail
     return { title: t, body: b };
   }
 
-  async function create(orgId: string, o: { title: string; body: string; site_id?: string | null; team_id?: string | null; requires_ack?: boolean; email?: boolean; by: string; byName?: string }): Promise<{ item: AnnouncementRow; emailed: number }> {
+  async function create(orgId: string, o: { title: string; body: string; site_id?: string | null; team_id?: string | null; requires_ack?: boolean; email?: boolean; by: string; byName?: string }): Promise<{ item: AnnouncementRow; emailed: number; pushed: number }> {
     const aud = await audienceFor(orgId, o); const { title, body } = check(o.title, o.body);
     const item = await store.insert({ org_id: orgId, ...aud, title, body, requires_ack: !!o.requires_ack, created_by: o.by });
-    let emailed = 0;
+    let emailed = 0; let pushed = 0;
+    const everyone = (o.email && deps.mailer) || deps.push ? recipientsOf(aud, await repo.listMembers(orgId), await repo.listMemberTeams(orgId)) : [];
+    if (deps.push && everyone.length) {
+      const text = body.replace(/\s+/g, ' ');
+      pushed = await deps.push.notify(orgId, everyone.map((p) => p.email), { title, body: text.length > 140 ? `${text.slice(0, 139)}…` : text, url: '/chat/#updates', tag: `update-${item.id}` });
+    }
     if (o.email && deps.mailer) {
       const org = await repo.getOrg(orgId);
-      const people = recipientsOf(aud, await repo.listMembers(orgId), await repo.listMemberTeams(orgId)).slice(0, MAX_EMAILS);
+      const people = everyone.slice(0, MAX_EMAILS);
       for (const p of people) {
         const r = await deps.mailer.send(announcementEmail({ to: p.email, org: org?.name ?? 'your company', title, body, from: o.byName ?? o.by, ask: item.requires_ack, url: `${deps.publicUrl.replace(/\/$/, '')}/chat/` }));
         if (r === 'sent') emailed++;
       }
     }
-    return { item, emailed };
+    return { item, emailed, pushed };
   }
   async function update(orgId: string, id: string, p: { title?: string; body?: string; requires_ack?: boolean }): Promise<AnnouncementRow> {
     const cur = await store.get(orgId, id); if (!cur) throw notFound('Update not found');

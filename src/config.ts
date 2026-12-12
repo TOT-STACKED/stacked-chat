@@ -55,6 +55,11 @@ export const schema = z.object({
   STACKCOLLECT_SUPABASE_URL: z.string().optional(),
   STACKCOLLECT_SUPABASE_KEY: z.string().optional(),
   SLACK_WEBHOOK_URL: z.string().optional(),
+  /** Phone notifications (web push). Optional: without both keys, the app never offers notifications. Make a pair with `npx web-push generate-vapid-keys`. */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  /** who push services contact about problems: a mailto: or https: address */
+  VAPID_SUBJECT: z.string().default('mailto:hello@wearestacked.io'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   NODE_ENV: z.string().default('development'),
   APP_VERSION: z.string().default('dev'),

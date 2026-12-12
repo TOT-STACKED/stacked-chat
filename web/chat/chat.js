@@ -4,6 +4,7 @@ import { signInForm } from '/manage/signin.js';
 import { whoIs } from '/manage/lib.js';
 import { createApi } from '/manage/api.js';
 import { parseBlocks, readableOn, youtubeThumb } from './render.js';
+import { installKind, isIOS, promptInstall, pushState, refreshPush, registerWorker, turnOffPush, turnOnPush } from './device.js';
 
 const root = document.getElementById('app');
 let cfg; let auth; let api;
@@ -21,7 +22,7 @@ const svg = (d, size = 20, extra = {}) => {
   for (const p of [].concat(d)) { const e = document.createElementNS(ns, 'path'); e.setAttribute('d', p); s.append(e); }
   return s;
 };
-const ICON = { send: 'M5 12h14M13 6l6 6-6 6', history: ['M3 12a9 9 0 1 0 3-6.7L3 8', 'M3 3v5h5', 'M12 7v5l3 2'], plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18', mic: ['M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z', 'M19 11a7 7 0 0 1-14 0', 'M12 18v3'], stop: 'M7 7h10v10H7z', list: ['M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2', 'M9 3h6v4H9z', 'M9 13l2 2 4-4'], tick: 'M5 12l5 5L20 7', help: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7', 'M12 17h.01'], hub: ['M4 5h7v7H4z', 'M13 5h7v7h-7z', 'M4 14h7v6H4z', 'M13 14h7v6h-7z'], cap: ['M22 10L12 5 2 10l10 5 10-5z', 'M6 12v5c3 2 9 2 12 0v-5', 'M22 10v6'], back: 'M15 6l-6 6 6 6', mega: ['M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z', 'M15 9a4 4 0 0 1 0 6', 'M18 6.5a8 8 0 0 1 0 11'] };
+const ICON = { bell: ['M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9', 'M10.3 21a1.94 1.94 0 0 0 3.4 0'], phone: ['M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z', 'M11 18h2'], send: 'M5 12h14M13 6l6 6-6 6', history: ['M3 12a9 9 0 1 0 3-6.7L3 8', 'M3 3v5h5', 'M12 7v5l3 2'], plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18', mic: ['M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z', 'M19 11a7 7 0 0 1-14 0', 'M12 18v3'], stop: 'M7 7h10v10H7z', list: ['M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2', 'M9 3h6v4H9z', 'M9 13l2 2 4-4'], tick: 'M5 12l5 5L20 7', help: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7', 'M12 17h.01'], hub: ['M4 5h7v7H4z', 'M13 5h7v7h-7z', 'M4 14h7v6H4z', 'M13 14h7v6h-7z'], cap: ['M22 10L12 5 2 10l10 5 10-5z', 'M6 12v5c3 2 9 2 12 0v-5', 'M22 10v6'], back: 'M15 6l-6 6 6 6', mega: ['M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z', 'M15 9a4 4 0 0 1 0 6', 'M18 6.5a8 8 0 0 1 0 11'] };
 const markSrc = '/manage/assets/mark.svg'; // the Stacked Chat mark (two speech bubbles): the chat wears it unless a venue brings its own logo
 const wordmark = () => h('span', { class: 'logo' }, h('img', { src: markSrc, alt: '', width: 33, height: 30 }), h('b', { class: 'wm', text: 'Stacked Chat' }));
 const isHttps = (u) => /^https:\/\//i.test(String(u || ''));
@@ -50,6 +51,9 @@ async function enter() {
   const saved = localStorage.getItem(SITE_KEY);
   st.site = st.ctx.sites.find((s) => wanted && s.slug.toLowerCase().startsWith(wanted)) || st.ctx.sites.find((s) => s.site_id === saved) || st.ctx.sites[0];
   resetChat(); draw();
+  refreshPush(api, st.site.org_id); refreshDevice();
+  const go = location.hash.slice(1);
+  if (go === 'updates' || go === 'checklists') { history.replaceState(null, '', location.pathname + location.search); await (go === 'updates' ? refreshUpdates() : refreshChecklists()); go === 'updates' ? openUpdates() : openChecklists(); }
 }
 function showNoAccess() {
   clear(root);
@@ -264,6 +268,8 @@ function hubItems() {
     { label: 'Checklists', note: 'Today', icon: ICON.list, count: open, show: st.lists.length > 0, go: () => openChecklists() },
     { label: 'Updates', note: 'From your managers', icon: ICON.mega, count: st.unread || 0, show: st.updates.length > 0, go: () => openUpdates() },
     { label: 'Training', note: 'Courses and sign-offs', icon: ICON.cap, count: st.todo || 0, show: st.courses.length > 0, go: () => openTraining() },
+    { label: 'Notifications', note: st.push === 'on' ? 'On for this phone' : 'Updates and reminders on this phone', icon: ICON.bell, count: 0, show: !!st.push, go: () => openNotifications() },
+    { label: 'Add to home screen', note: 'Open Stacked Chat like an app', icon: ICON.phone, count: 0, show: !!st.install, go: () => openInstall() },
     { label: 'Get help', note: 'Message Stacked support', icon: ICON.help, count: 0, show: true, go: () => openSupport() },
   ].filter((x) => x.show);
 }
@@ -280,6 +286,62 @@ function toggleHub() {
     svg(x.icon, 22), h('span', { class: 'hubtxt' }, h('b', { text: x.label }), h('small', { text: x.note })), x.count ? h('i', { class: 'chkdot inline', text: String(x.count) }) : null)));
   const away = (e) => { if (!menu.contains(e.target) && !hubBtn.contains(e.target)) { menu.remove(); document.removeEventListener('click', away, true); } };
   document.body.append(menu); setTimeout(() => document.addEventListener('click', away, true), 0);
+}
+
+// ---- this phone: add to home screen, and notifications ---------------------------------------------------------
+async function refreshDevice() {
+  st.install = installKind();
+  try { st.push = await pushState(cfg.pushKey); } catch { st.push = null; }
+  paintHub();
+}
+document.addEventListener('sc:device', () => { if (st.ctx) refreshDevice(); });
+function sheetOf(title) {
+  const scrim = h('div', { class: 'scrim' }); const body = h('div', { class: 'sheetbody' });
+  const close = () => { scrim.remove(); sheet.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const sheet = h('section', { class: 'sheet small', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+    h('header', null, h('h2', { text: title }), h('button', { class: 'iconbtn', 'aria-label': 'Close', onclick: close }, svg(ICON.close))), body);
+  scrim.addEventListener('click', close); document.addEventListener('keydown', onKey); document.body.append(scrim, sheet);
+  return { body, close };
+}
+async function openInstall() {
+  if (st.install === 'prompt') { await promptInstall(); refreshDevice(); return; }
+  const { body, close } = sheetOf('Add to home screen');
+  body.append(
+    h('p', { class: 'muted', style: 'margin:0', text: 'Put Stacked Chat on your home screen so it opens like an app. On iPhone this also lets it send you notifications.' }),
+    h('ol', { class: 'steps' },
+      h('li', null, 'Tap the ', h('b', { text: 'Share' }), ' button in Safari (the square with an arrow).'),
+      h('li', null, 'Scroll down and tap ', h('b', { text: 'Add to Home Screen' }), '.'),
+      h('li', null, 'Tap ', h('b', { text: 'Add' }), ', then open Stacked Chat from your home screen.')),
+    isIOS && !/Safari/.test(navigator.userAgent.replace(/CriOS|FxiOS|EdgiOS/, 'X')) ? h('p', { class: 'muted', style: 'margin:0;font-size:14px', text: 'Using another browser? Open this page in Safari first.' }) : null,
+    h('button', { class: 'btn', onclick: close }, 'Got it'));
+}
+function openNotifications() {
+  const { body, close } = sheetOf('Notifications');
+  const err = h('div');
+  const paint = () => {
+    clear(body);
+    if (st.push === 'install') {
+      body.append(h('p', { class: 'muted', style: 'margin:0', text: 'On iPhone, notifications work once Stacked Chat is on your home screen.' }), h('button', { class: 'btn', onclick: () => { close(); st.install = 'ios'; openInstall(); } }, 'Show me how'));
+      return;
+    }
+    if (st.push === 'blocked') {
+      body.append(h('p', { class: 'muted', style: 'margin:0', text: 'Notifications are blocked for Stacked Chat on this phone. Turn them on in your phone or browser settings, then come back here.' }), h('button', { class: 'btn', onclick: close }, 'OK'));
+      return;
+    }
+    const on = st.push === 'on';
+    const btn = h('button', { class: on ? 'btn ghost' : 'btn' }, on ? 'Turn off on this phone' : 'Turn on notifications');
+    btn.onclick = async () => {
+      clear(err); btn.disabled = true; btn.textContent = on ? 'Turning off…' : 'Turning on…';
+      try { st.push = on ? await turnOffPush(api) : await turnOnPush(api, cfg.pushKey, st.site.org_id); }
+      catch (e) { err.append(h('div', { class: 'err', role: 'alert', text: e.message || 'That did not work. Please try again.' })); }
+      paintHub(); paint();
+    };
+    body.append(
+      h('p', { class: 'muted', style: 'margin:0', text: on ? 'This phone gets a notification when your managers send an update and, for managers, when a checklist is not finished on time.' : 'Get a notification on this phone when your managers send an update and, for managers, when a checklist is not finished on time.' }),
+      err, btn);
+  };
+  paint();
 }
 
 // ---- Get help: a message to Stacked support. Straight to their Slack; they reply by email. -----------------------
@@ -509,6 +571,7 @@ async function load(id) {
 async function boot() {
   try { cfg = await (await fetch('/chat/config.json')).json(); } catch (e) { root.textContent = 'Could not load. Please refresh.'; return; }
   auth = createAuth(cfg); api = createApi(auth, () => showSignIn('Your session ended. Please sign in again.'));
+  registerWorker();
   if (await auth.token()) await enter(); else showSignIn();
 }
 boot();

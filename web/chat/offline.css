@@ -1,0 +1,6 @@
+@font-face{font-family:Chunko;src:url(/manage/assets/chunko.woff2) format("woff2");font-display:swap}
+html,body{margin:0;height:100%;background:#FAF3E5;color:#2A1D6B;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;box-sizing:border-box}
+h1{font-family:Chunko,system-ui,sans-serif;font-weight:400;text-transform:uppercase;font-size:28px;line-height:1.05;margin:0}
+p{margin:0;max-width:320px;color:#5B5480}
+.btn{display:inline-flex;align-items:center;text-decoration:none;font:inherit;font-weight:700;min-height:48px;padding:0 24px;border-radius:999px;border:2px solid #2A1D6B;background:#FF9FCB;color:#2A1D6B;box-shadow:0 4px 0 #2A1D6B;cursor:pointer}

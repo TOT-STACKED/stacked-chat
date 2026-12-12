@@ -230,3 +230,6 @@ button,input,select,textarea{font:inherit;color:inherit}
 .signin .logo{display:flex;align-items:center;gap:9px;color:var(--ink)}
 .signin .logo img{height:34px}
 .logo .wm{font-family:var(--display);font-weight:400;font-size:22px;line-height:1;text-transform:uppercase;white-space:nowrap}
+/* this phone: add to home screen steps, and the "turn off" button */
+.steps{margin:0;padding-left:22px;display:grid;gap:10px;font-size:16px;line-height:1.5}
+.btn.ghost{background:transparent;box-shadow:none;color:var(--ink);border:2px solid var(--ink)}

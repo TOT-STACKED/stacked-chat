@@ -3,6 +3,7 @@ import type { Config } from '../src/config.js';
 export const testConfig: Config = {
   SUPABASE_URL: 'https://example.supabase.co',
   SUPABASE_KEY: 'anon-test-key',
+  VAPID_SUBJECT: 'mailto:test@example.com',
   SUPABASE_SERVICE_KEY: undefined,
   RESEND_API_KEY: undefined,
   RESEND_FROM: undefined,

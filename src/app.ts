@@ -73,6 +73,9 @@ import { createAnthropicCourseDrafter, type CourseDrafter } from './modules/trai
 import { createSupport, type Support } from './modules/support/service.js';
 import { supportRoutes } from './modules/support/routes.js';
 import { createReminders } from './modules/operations/reminders.js';
+import { createPush, createWebPushSender, type PushSender } from './modules/push/service.js';
+import { createSupabasePushStore, type PushStore } from './modules/push/store.js';
+import { pushRoutes } from './modules/push/routes.js';
 import { createSignup } from './modules/signup/service.js';
 import { signupRoutes } from './modules/signup/routes.js';
 import { startAppRoutes } from './modules/signup/app-routes.js';
@@ -103,6 +106,9 @@ export interface Deps {
   sensitiveStore?: SensitiveStore;
   opsStore?: OpsStore;
   commsStore?: CommsStore;
+  pushStore?: PushStore;
+  /** sends phone notifications; null = switched off */
+  pushSender?: PushSender | null;
   trainingStore?: TrainingStore;
   /** writes a first draft of a course from a document; null = switched off */
   courseDrafter?: CourseDrafter | null;
@@ -197,14 +203,17 @@ export async function buildApp(
   const sensitiveSettings = sensitiveStore ? createSensitiveSettings(sensitiveStore, { now: overrides.now ? () => overrides.now!().getTime() : undefined }) : null;
   const opsStore = overrides.opsStore ?? (db ? createSupabaseOpsStore(db) : null);
   const ops: Ops | null = opsStore ? createOps({ store: opsStore, now: overrides.now }) : null;
+  const pushStore = overrides.pushStore ?? (db ? createSupabasePushStore(db) : null);
+  const pushSender = overrides.pushSender !== undefined ? overrides.pushSender : (config.VAPID_PUBLIC_KEY && config.VAPID_PRIVATE_KEY ? createWebPushSender({ publicKey: config.VAPID_PUBLIC_KEY, privateKey: config.VAPID_PRIVATE_KEY, subject: config.VAPID_SUBJECT }) : null);
+  const push = pushStore && pushSender && config.VAPID_PUBLIC_KEY ? createPush({ store: pushStore, send: pushSender, publicKey: config.VAPID_PUBLIC_KEY, now: overrides.now, log: app.log }) : null;
   const commsStore = overrides.commsStore ?? (db ? createSupabaseCommsStore(db) : null);
-  const comms: Comms | null = commsStore && repo ? createComms({ store: commsStore, repo, mailer, publicUrl: config.PUBLIC_URL, now: overrides.now }) : null;
+  const comms: Comms | null = commsStore && repo ? createComms({ store: commsStore, repo, mailer, push, publicUrl: config.PUBLIC_URL, now: overrides.now }) : null;
   const trainingStore = overrides.trainingStore ?? (db ? createSupabaseTrainingStore(db) : null);
   const training: Training | null = trainingStore && repo ? createTraining({ store: trainingStore, repo, now: overrides.now }) : null;
   const supportHook = config.SUPPORT_SLACK_WEBHOOK_URL ?? config.SLACK_WEBHOOK_URL;
   const supportNotify = overrides.notify !== undefined ? overrides.notify : (supportHook ? createSlackNotifier(supportHook) : null);
   const support: Support | null = repo ? createSupport({ repo, tickets: overrides.ticketStore ?? (db ? createSupabaseTicketStore(db) : null), notify: supportNotify, mailer, supportEmail: config.SUPPORT_EMAIL, now: overrides.now ? () => overrides.now!().getTime() : undefined }) : null;
-  const reminders = repo && opsStore && mailer ? createReminders({ store: opsStore, repo, mailer, publicUrl: config.PUBLIC_URL, now: overrides.now, log: app.log }) : null;
+  const reminders = repo && opsStore && (mailer || push) ? createReminders({ store: opsStore, repo, mailer: mailer ?? null, push, publicUrl: config.PUBLIC_URL, now: overrides.now, log: app.log }) : null;
   app.decorate('opsReminders', reminders ? () => reminders.run() : null);
   const conversationStore = overrides.conversationStore ?? (db ? createSupabaseConversationStore(db) : null);
   const chatModel = overrides.chatModel !== undefined ? overrides.chatModel : (config.ANTHROPIC_API_KEY ? createAnthropicChatModel({ apiKey: config.ANTHROPIC_API_KEY, model: config.CHAT_MODEL }) : null);
@@ -304,6 +313,7 @@ export async function buildApp(
 
   await app.register(async (instance) => healthRoutes(instance, deps));
   await app.register(async (instance) => meRoutes(instance));
+  await app.register(async (instance) => pushRoutes(instance, { push }));
   await app.register(async (instance) => orgRoutes(instance, { repo, idempotency, mailer, sms, publicUrl: config.PUBLIC_URL, gate, onSiteAdded: (orgId) => { void billing?.syncQuietly(orgId); } }));
   await app.register(async (instance) => teamRoutes(instance, { repo, gate }));
   await app.register(async (instance) => manageRoutes(instance, { config, devMode: overrides.devMode, phoneSignin: !!phoneAuth }));
@@ -319,7 +329,7 @@ export async function buildApp(
   await app.register(async (instance) => operationsRoutes(instance, { ops, repo, gate, aiBudget, reminders: app.opsReminders, cronSecret: config.CRON_SECRET, knowledge, drafter: overrides.checklistDrafter !== undefined ? overrides.checklistDrafter : (config.ANTHROPIC_API_KEY ? createAnthropicChecklistDrafter({ apiKey: config.ANTHROPIC_API_KEY, model: config.CHAT_MODEL }) : null) }));
   await app.register(async (instance) => chatRoutes(instance, { chat, repo, ops, comms, training, branding: brandingStore, insights: insightsStore ?? null, techStack: techStackStore, help }));
   await app.register(async (instance) => techStackRoutes(instance, { store: techStackStore, repo, gate }));
-  await app.register(async (instance) => chatAppRoutes(instance, { config, devMode: overrides.devMode, phoneSignin: !!phoneAuth }));
+  await app.register(async (instance) => chatAppRoutes(instance, { config, devMode: overrides.devMode, phoneSignin: !!phoneAuth, pushKey: push?.publicKey ?? null }));
   const customers = repo ? createCustomers({ repo, mailer, publicUrl: config.PUBLIC_URL, billing, notify: overrides.notify !== undefined ? overrides.notify : (config.SLACK_WEBHOOK_URL ? createSlackNotifier(config.SLACK_WEBHOOK_URL) : null) }) : null;
   await app.register(async (instance) => consoleRoutes(instance, { console: consoleSvc, staff: parseStaff(config.STACKED_STAFF_EMAILS), idempotency, customers, connections: {
     info: () => ({
@@ -327,7 +337,7 @@ export async function buildApp(
       slack_alerts: !!config.SLACK_WEBHOOK_URL, slack_support: !!config.SUPPORT_SLACK_WEBHOOK_URL, slack_support_falls_back: !config.SUPPORT_SLACK_WEBHOOK_URL && !!config.SLACK_WEBHOOK_URL,
       email: !!config.RESEND_API_KEY, email_from: config.RESEND_FROM ?? null, support_inbox: config.SUPPORT_EMAIL ?? null,
       sms: !!sms, sms_from: sms ? config.TWILIO_FROM ?? null : null, phone_signin: !!phoneAuth, sms_last_error: sms?.lastError?.() ?? null,
-      ai: !!config.ANTHROPIC_API_KEY, ai_today: aiBudget?.snapshot() ?? null, pictures: !!overrides.storage, database_admin: !!config.SUPABASE_SERVICE_KEY, billing: !!billing, nightly_job_secret: !!config.CRON_SECRET,
+      ai: !!config.ANTHROPIC_API_KEY, ai_today: aiBudget?.snapshot() ?? null, pictures: !!overrides.storage, database_admin: !!config.SUPABASE_SERVICE_KEY, billing: !!billing, nightly_job_secret: !!config.CRON_SECRET, push: !!push,
     }),
     test: async (to) => {
       const alerts = await checkSlack(config.SLACK_WEBHOOK_URL, '✅ *Stacked Chat test:* alerts (sign-ups, billing, help requests) are connected to this channel.');

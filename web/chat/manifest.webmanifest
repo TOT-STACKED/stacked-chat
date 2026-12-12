@@ -1,0 +1,19 @@
+{
+  "name": "Stacked Chat",
+  "short_name": "Stacked Chat",
+  "description": "Answers from your own handbooks, plus checklists, updates and training, for hospitality teams.",
+  "id": "/chat/",
+  "start_url": "/chat/?source=app",
+  "scope": "/chat/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF3E5",
+  "theme_color": "#2A1D6B",
+  "lang": "en-GB",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "/manage/assets/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/manage/assets/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/manage/assets/app-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
