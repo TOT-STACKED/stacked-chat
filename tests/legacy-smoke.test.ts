@@ -100,6 +100,7 @@ describe('the marketing site (Framer) behind stackedchat.io', () => {
     expect(html).toContain('href="/manage/assets/favicon.svg"');
     expect(html).toContain('"@type":"SoftwareApplication"');
     expect(html).not.toContain('framerusercontent.com/sites/icons');
+    expect(html).toContain('new MutationObserver(f)'); // keeps the title once Framer's script runs
   });
   it('passes redirects and 404s through, rewritten', async () => {
     const r = await fetch(site + '/old', { redirect: 'manual' });

@@ -82,7 +82,7 @@ describe('reminder job', () => {
   });
   it('writes a readable email', () => {
     const e = checklistReminderEmail({ to: 'a@b.co', checklist: 'Opening', venue: 'North', due: '09:00', done: 2, total: 5, url: 'https://stackedchat.io/manage/#/operations' });
-    expect(e.subject).toBe('Opening not finished at North'); expect(e.text).toContain('2 of 5 ticked'); expect(e.html).toContain('bgcolor="#FF5014"');
+    expect(e.subject).toBe('Opening not finished at North'); expect(e.text).toContain('2 of 5 ticked'); expect(e.html).toContain('bgcolor="#2A1D6B"');
     const evil = checklistReminderEmail({ to: 'a@b.co', checklist: '<b>x</b>', venue: '<script>', due: '09:00', done: 0, total: 1, url: 'https://x' });
     expect(evil.html).not.toContain('<script>');
   });

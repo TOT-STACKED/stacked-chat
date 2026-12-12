@@ -19,18 +19,18 @@ export interface SupportResult { sent: boolean; emailed: boolean; ticket: boolea
 export function supportEmail(o: { to: string; replyTo?: string; from: string; name: string; role: string; org: string; venue: string | null; kind: SupportKind; message: string; where: string; device: string | null }): Mail {
   const subject = `[Support] ${KIND_LABEL[o.kind]}: ${o.message.length > 60 ? o.message.slice(0, 57) + '…' : o.message}`.replace(/\s+/g, ' ');
   const text = [`${o.name} (${o.from}), ${o.role} at ${o.org}${o.venue ? `, ${o.venue}` : ''}`, `${KIND_LABEL[o.kind]}. From ${o.where}.`, '', o.message, ...(o.device ? ['', `Device: ${o.device}`] : []), '', 'Just reply to this email to answer them.'].join('\n');
-  const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1B1A17">
+  const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#2A1D6B">
 <p style="font-size:15px;line-height:1.5;margin:0 0 6px"><b>${esc(o.name)}</b> (${esc(o.from)})</p>
-<p style="font-size:14px;color:#6B675F;margin:0 0 16px">${esc(o.role)} at ${esc(o.org)}${o.venue ? `, ${esc(o.venue)}` : ''} · ${esc(KIND_LABEL[o.kind])} · from ${esc(o.where)}</p>
-<div style="background:#F5F3EE;border-radius:12px;padding:14px 16px;margin:0 0 14px;font-size:15px;line-height:1.5;white-space:pre-wrap">${esc(o.message)}</div>
-${o.device ? `<p style="font-size:12.5px;color:#6B675F;margin:0 0 14px">Device: ${esc(o.device)}</p>` : ''}
+<p style="font-size:14px;color:#5B5480;margin:0 0 16px">${esc(o.role)} at ${esc(o.org)}${o.venue ? `, ${esc(o.venue)}` : ''} · ${esc(KIND_LABEL[o.kind])} · from ${esc(o.where)}</p>
+<div style="background:#FAF3E5;border-radius:12px;padding:14px 16px;margin:0 0 14px;font-size:15px;line-height:1.5;white-space:pre-wrap">${esc(o.message)}</div>
+${o.device ? `<p style="font-size:12.5px;color:#5B5480;margin:0 0 14px">Device: ${esc(o.device)}</p>` : ''}
 <p style="font-size:14px;margin:0">Just reply to this email to answer them.</p></div>`;
   return { to: o.to, subject, text, html, ...(o.replyTo ? { replyTo: o.replyTo } : {}) };
 }
 export function supportReceipt(o: { to: string; name: string; message: string; support?: string }): Mail {
   const hi = o.name ? `Hi ${o.name.split(/\s+/)[0]},` : 'Hello,';
   const text = `${hi}\n\nThanks, we have your message and someone from the Stacked team will email you back${o.support ? ` from ${o.support}` : ''}.\n\nWhat you sent:\n${o.message}\n\nStacked Chat`;
-  const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#38278F"><p style="font-size:16px;line-height:1.55;margin:0 0 14px">${esc(hi)}</p><p style="font-size:15px;line-height:1.55;margin:0 0 16px">Thanks, we have your message and someone from the Stacked team will email you back${o.support ? ` from ${esc(o.support)}` : ''}.</p><div style="background:#F1F0E9;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;color:#4A453C;white-space:pre-wrap">${esc(o.message)}</div></div>`;
+  const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#2A1D6B"><p style="font-size:16px;line-height:1.55;margin:0 0 14px">${esc(hi)}</p><p style="font-size:15px;line-height:1.55;margin:0 0 16px">Thanks, we have your message and someone from the Stacked team will email you back${o.support ? ` from ${esc(o.support)}` : ''}.</p><div style="background:#FAF3E5;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;color:#5B5480;white-space:pre-wrap">${esc(o.message)}</div></div>`;
   return { to: o.to, subject: 'We have your message', text, html };
 }
 

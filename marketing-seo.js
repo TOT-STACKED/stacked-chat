@@ -91,6 +91,10 @@ function applySeo(html, path, origin) {
   // Framer's default icons, swapped for the Stacked Chat ones
   html = html.replace(/<link[^>]*rel="(?:icon|apple-touch-icon|shortcut icon)"[^>]*>/gi, '');
   html = html.replace(/<\/head>/i, '<link rel="icon" type="image/svg+xml" href="/manage/assets/favicon.svg"><link rel="icon" type="image/png" sizes="32x32" href="/manage/assets/favicon-32.png"><link rel="apple-touch-icon" href="/manage/assets/apple-touch-icon.png"></head>');
+  // Framer's own script sets the tab title back to its page setting ("My Framer Site") once the page has
+  // loaded, and again when it swaps pages without a reload. Keep each page's title as set here.
+  const titles = Object.fromEntries(Object.entries(PAGES).map(([k, v]) => [k, v.title]));
+  html = html.replace(/<\/head>/i, `<script>(function(){var T=${JSON.stringify(titles).replace(/</g, '\\u003c')};function f(){var p=location.pathname.replace(/\\/+$/,'')||'/';var t=T[p];if(t&&document.title!==t)document.title=t}f();new MutationObserver(f).observe(document.head,{subtree:true,childList:true,characterData:true});addEventListener('popstate',f)})()</script></head>`);
   if (p === '/' && !html.includes('"SoftwareApplication"')) {
     html = html.replace(/<\/head>/i, `<script type="application/ld+json">${JSON.stringify(jsonLd(origin)).replace(/</g, '\\u003c')}</script></head>`);
   }
