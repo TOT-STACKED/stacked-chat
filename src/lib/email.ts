@@ -41,7 +41,7 @@ export function inviteEmail(o: { to: string; orgName: string; siteName?: string 
   const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1B1A17">
 <p style="font-size:16px;line-height:1.5;margin:0 0 16px">${esc(line)}</p>
 <p style="font-size:15px;line-height:1.5;margin:0 0 24px;color:#4A473F">${esc(how)}</p>
-<p style="margin:0 0 24px"><a href="${esc(o.url)}" style="background:#E87830;color:#1B1A17;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">Open Stacked Chat</a></p>
+<p style="margin:0 0 24px"><a href="${esc(o.url)}" style="background:#FF9FCB;color:#2A1D6B;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">Open Stacked Chat</a></p>
 <p style="font-size:13px;color:#6B675F;margin:0">If you weren't expecting this, you can ignore this email.</p></div>`;
   void who;
   return { to: o.to, subject, text, html };

@@ -1,11 +1,12 @@
-:root{--bg:#F5F3EE;--surface:#fff;--ink:#1B1A17;--ink2:#4A473F;--muted:#6B675F;--faint:#8A867C;--line:#E6E2D8;--line2:#EFECE4;--line-strong:#D5D0C4;
---brand:#E87830;--brand-ink:#1B1A17;--warn:#9C2F1B;--warn-bg:#FBEDE9;--radius:16px;--shadow:0 1px 2px rgba(27,26,23,.05);
---body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
+@font-face{font-family:"Chunko";src:url("/manage/assets/chunko.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+:root{--bg:#FAF3E5;--surface:#fff;--ink:#2A1D6B;--ink2:#433786;--muted:#5B5480;--faint:#6E6894;--line:#E8E0EE;--line2:#F1ECF3;--line-strong:#D4C9E4;
+--brand:#FF9FCB;--brand-ink:#2A1D6B;--warn:#9C2F1B;--warn-bg:#FBEDE9;--radius:16px;--shadow:0 1px 2px rgba(42,29,107,.06);
+--display:'Chunko','Archivo Black',system-ui,sans-serif;--body:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15.5px;line-height:1.5;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
-:focus-visible{outline:3px solid #2F6FED;outline-offset:2px;border-radius:8px}
+:focus-visible{outline:3px solid #7B5CE6;outline-offset:2px;border-radius:8px}
 .boot{padding:40px;color:var(--muted)}
 .muted{color:var(--muted)}
 
@@ -29,7 +30,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* empty state */
 .hello{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:36px 8px 12px}
 .hello .dotbig{width:56px;height:56px;border-radius:18px;background:var(--brand);display:flex;align-items:center;justify-content:center;color:var(--brand-ink);font-weight:700;font-size:22px}
-.hello h1{margin:6px 0 0;font-size:26px;letter-spacing:-.02em;line-height:1.2}
+.hello h1{margin:6px 0 0;font-family:var(--display);font-weight:400;font-size:30px;line-height:1.05;text-transform:uppercase}
 .hello p{margin:0;color:var(--muted);max-width:460px}
 .chipsrow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
 .suggest{border:1px solid var(--line-strong);background:var(--surface);border-radius:999px;padding:9px 16px;font-size:14px;cursor:pointer;text-align:left}
@@ -84,10 +85,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 .newchat{margin:12px 16px;border:0;border-radius:12px;background:var(--brand);color:var(--brand-ink);font-weight:600;height:44px;cursor:pointer}
 
 /* sign in */
-.signin{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(1200px 500px at 50% -10%,#FFE9D6 0,rgba(255,233,214,0) 60%),var(--bg)}
-.signin .box{width:100%;max-width:420px;display:flex;flex-direction:column;gap:16px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:32px;box-shadow:0 24px 60px rgba(27,26,23,.18)}
+.signin{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(1200px 500px at 50% -10%,#FFE1EF 0,rgba(255,225,239,0) 60%),var(--bg)}
+.signin .box{width:100%;max-width:420px;display:flex;flex-direction:column;gap:16px;background:var(--surface);border:2px solid var(--ink);border-radius:22px;padding:32px;box-shadow:0 6px 0 var(--ink)}
 .signin .box img{height:34px;width:auto;align-self:flex-start}
-.signin h1{margin:0;font-size:24px;letter-spacing:-.02em}.signin p{margin:0}
+.signin h1{margin:0;font-family:var(--display);font-weight:400;font-size:28px;line-height:1.05;text-transform:uppercase}.signin p{margin:0}
 .signin label{font-weight:600;font-size:14px}
 .signin input{border:1px solid var(--line-strong);border-radius:10px;padding:0 12px;height:46px;width:100%;background:#fff}
 .signin input:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(27,26,23,.08)}
@@ -123,7 +124,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .helpdone{margin:0;font-size:14px;color:var(--ink2)}
 
 /* Stacked mark as the assistant's picture */
-.bar .brand img.mark{height:32px;width:32px;border-radius:10px;flex:none}
+.bar .brand img.mark{height:30px;width:auto;border-radius:0;flex:none}
 .face img,.dotbig img{width:100%;height:100%;border-radius:inherit;display:block;object-fit:cover}
 .bot .face:has(img),.hello .dotbig:has(img){background:none}
 /* voice */
@@ -224,3 +225,8 @@ button,input,select,textarea{font:inherit;color:inherit}
   .bar .newbtn{width:auto;padding:0 12px 0 9px}
   .bar .avatar{width:44px;height:44px;font-size:15px}
 }
+
+/* Stacked Chat logo on the sign-in card */
+.signin .logo{display:flex;align-items:center;gap:9px;color:var(--ink)}
+.signin .logo img{height:34px}
+.logo .wm{font-family:var(--display);font-weight:400;font-size:22px;line-height:1;text-transform:uppercase;white-space:nowrap}

@@ -9,7 +9,7 @@ const FORBIDDEN = /[<>"`\\{}$\u0000-\u001f\u007f]/;
 export const plainText = (max: number) => z.string().trim().max(max)
   .refine((v) => !FORBIDDEN.test(v), 'Plain text only: no < > " ` \\ { } $ or line breaks');
 
-export const hexColour = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #E87830');
+export const hexColour = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #FF9FCB');
 export const logoUrl = z.string().trim().max(500).url()
   .refine((v) => /^https:\/\//i.test(v), 'The logo link must start with https://')
   .refine((v) => !/[\s<>"'`\\{}$]/.test(v), 'That link has characters we cannot use');

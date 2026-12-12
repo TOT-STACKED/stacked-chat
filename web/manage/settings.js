@@ -114,7 +114,7 @@ async function branding(host, ctx) {
     const bot = input(`b-bot-${k}`, row.bot_name, { maxlength: 40, placeholder: 'Stacked Chat' });
     const heading = input(`b-head-${k}`, row.welcome_heading, { maxlength: 80, placeholder: 'Your knowledge, on tap.' });
     const msg = h('textarea', { id: `b-msg-${k}`, maxlength: 300, placeholder: 'A short welcome for people opening the chat' }); msg.value = row.welcome_message || '';
-    const hex = input(`b-hex-${k}`, row.primary_color, { maxlength: 7, placeholder: '#E87830', style: 'max-width:140px' });
+    const hex = input(`b-hex-${k}`, row.primary_color, { maxlength: 7, placeholder: '#FF9FCB', style: 'max-width:140px' });
     const swatch = h('input', { type: 'color', 'aria-label': 'Pick a colour', value: isHexColour(row.primary_color) ? row.primary_color : '#e87830', style: 'width:44px;height:42px;padding:2px;border:1px solid var(--line-strong);border-radius:10px;background:#fff' });
     swatch.addEventListener('input', () => { hex.value = swatch.value.toUpperCase(); preview(); });
     hex.addEventListener('input', () => { if (isHexColour(hex.value)) swatch.value = hex.value; preview(); });
@@ -122,13 +122,13 @@ async function branding(host, ctx) {
     const prev = h('div', { class: 'brandprev' });
     const preview = () => {
       clear(prev);
-      prev.append(h('span', { class: 'dotc', style: `background:${isHexColour(hex.value) ? hex.value : '#E87830'}` }), h('div', { class: 'pm' }, h('b', { text: bot.value.trim() || 'Stacked Chat' }), h('span', { class: 'sub2', text: msg.value.trim() || heading.value.trim() || 'Your knowledge, on tap.' })));
+      prev.append(h('span', { class: 'dotc', style: `background:${isHexColour(hex.value) ? hex.value : '#FF9FCB'}` }), h('div', { class: 'pm' }, h('b', { text: bot.value.trim() || 'Stacked Chat' }), h('span', { class: 'sub2', text: msg.value.trim() || heading.value.trim() || 'Your knowledge, on tap.' })));
     };
     [bot, heading, msg].forEach((el) => el.addEventListener('input', preview)); preview();
     const err = h('div');
     const save = h('button', { class: 'btn cta', onclick: async () => {
       clear(err);
-      if (hex.value.trim() && !isHexColour(hex.value)) { err.append(h('div', { class: 'banner', role: 'alert', text: 'Use a colour like #E87830.' })); return; }
+      if (hex.value.trim() && !isHexColour(hex.value)) { err.append(h('div', { class: 'banner', role: 'alert', text: 'Use a colour like #FF9FCB.' })); return; }
       save.disabled = true;
       try {
         await api.patch(`/api/v1/orgs/${orgId}/sites/${row.id}/branding`, { bot_name: bot.value.trim(), welcome_heading: heading.value.trim(), welcome_message: msg.value.trim(), primary_color: hex.value.trim(), logo_url: logo.value.trim() });

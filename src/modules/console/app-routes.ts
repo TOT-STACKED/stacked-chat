@@ -7,7 +7,7 @@ import type { Config } from '../../config.js';
 export async function consoleAppRoutes(app: FastifyInstance, opts: { config: Config; devMode?: boolean }) {
   const root = path.resolve(__dirname, '../../../web/console');
   const supabaseOrigin = new URL(opts.config.SUPABASE_URL).origin;
-  const csp = ["default-src 'self'", "script-src 'self'", "style-src 'self' https://fonts.googleapis.com", 'font-src https://fonts.gstatic.com', "img-src 'self' data:",
+  const csp = ["default-src 'self'", "script-src 'self'", "style-src 'self' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data:",
     `connect-src 'self' ${supabaseOrigin}`, "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');
   app.addHook('onSend', async (req, reply) => {
     if (!(req.url === '/console' || req.url.startsWith('/console/'))) return;

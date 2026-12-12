@@ -48,7 +48,7 @@ ${para(`<b>${esc(o.fromName)}</b> (${esc(o.from)}) asked the AI assistant at <b>
 ${o.answer ? `<div style="border:1px solid #E6E2D8;border-radius:12px;padding:14px 16px;margin:0 0 14px"><div style="font-size:12px;color:#6B675F;font-weight:600;margin-bottom:4px">WHAT THE ASSISTANT SAID</div><div style="font-size:14px;color:#4A473F;white-space:pre-wrap">${esc(o.answer.length > 600 ? o.answer.slice(0, 597) + '…' : o.answer)}</div></div>` : ''}
 ${o.note ? para(`<b>Their note:</b> ${esc(o.note)}`) : ''}
 ${para('Just reply to this email to answer them directly.')}
-<p style="margin:0 0 6px"><a href="${esc(o.manageUrl)}" style="background:#E87830;color:#1B1A17;text-decoration:none;font-weight:700;padding:11px 20px;border-radius:10px;display:inline-block">Add the answer to Knowledge</a></p>
+<p style="margin:0 0 6px"><a href="${esc(o.manageUrl)}" style="background:#FF9FCB;color:#2A1D6B;text-decoration:none;font-weight:700;padding:11px 20px;border-radius:10px;display:inline-block">Add the answer to Knowledge</a></p>
 <p style="font-size:13px;color:#6B675F;margin:10px 0 0">That way the assistant can answer it for the whole team next time.</p></div>`;
   return { to: o.to, subject, text, html, replyTo: o.from };
 }

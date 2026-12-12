@@ -9,7 +9,7 @@ import fastifyStatic from '@fastify/static';
 export async function startAppRoutes(app: FastifyInstance) {
   const root = path.resolve(__dirname, '../../../web/start');
   const csp = [
-    "default-src 'self'", "script-src 'self'", "style-src 'self' https://fonts.googleapis.com", 'font-src https://fonts.gstatic.com',
+    "default-src 'self'", "script-src 'self'", "style-src 'self' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data:", "connect-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
   ].join('; ');
 

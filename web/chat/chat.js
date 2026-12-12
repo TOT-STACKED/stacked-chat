@@ -22,8 +22,8 @@ const svg = (d, size = 20, extra = {}) => {
   return s;
 };
 const ICON = { send: 'M5 12h14M13 6l6 6-6 6', history: ['M3 12a9 9 0 1 0 3-6.7L3 8', 'M3 3v5h5', 'M12 7v5l3 2'], plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18', mic: ['M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z', 'M19 11a7 7 0 0 1-14 0', 'M12 18v3'], stop: 'M7 7h10v10H7z', list: ['M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2', 'M9 3h6v4H9z', 'M9 13l2 2 4-4'], tick: 'M5 12l5 5L20 7', help: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7', 'M12 17h.01'], hub: ['M4 5h7v7H4z', 'M13 5h7v7h-7z', 'M4 14h7v6H4z', 'M13 14h7v6h-7z'], cap: ['M22 10L12 5 2 10l10 5 10-5z', 'M6 12v5c3 2 9 2 12 0v-5', 'M22 10v6'], back: 'M15 6l-6 6 6 6', mega: ['M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z', 'M15 9a4 4 0 0 1 0 6', 'M18 6.5a8 8 0 0 1 0 11'] };
-const logoSrc = '/manage/assets/logo-stacked.png';
-const markSrc = '/manage/assets/favicon-192.png'; // the Stacked mark: the chat wears it unless a venue brings its own logo
+const markSrc = '/manage/assets/mark.svg'; // the Stacked Chat mark (two speech bubbles): the chat wears it unless a venue brings its own logo
+const wordmark = () => h('span', { class: 'logo' }, h('img', { src: markSrc, alt: '', width: 33, height: 30 }), h('b', { class: 'wm', text: 'Stacked Chat' }));
 const isHttps = (u) => /^https:\/\//i.test(String(u || ''));
 
 // ---- sign in -----------------------------------------------------------------------------------------------
@@ -33,7 +33,7 @@ function showSignIn(note) {
   const box = h('div', { class: 'box' }); root.append(h('div', { class: 'signin' }, box));
   const devBox = () => h('div', { class: 'devbox' }, h('span', { text: 'Local preview: sign in as' }), h('div', null, [['staff', 'Staff'], ['mgr', 'Site manager'], ['owner', 'Owner']].map(([r, l]) => h('button', { onclick: async () => { auth.devSignIn(r); await enter(); } }, l))));
   signInForm({
-    auth, box, brand: h('img', { src: logoSrc, alt: 'Stacked' }), title: 'Ask anything about work', note, defaultMode: 'phone', phone: !!cfg.phone, btn: 'btn',
+    auth, box, brand: wordmark(), title: 'Ask anything about work', note, defaultMode: 'phone', phone: !!cfg.phone, btn: 'btn',
     noteNode: (t) => h('div', { class: 'err', text: t }), errNode: (t) => h('div', { class: 'err', role: 'alert', text: t }),
     extras: () => [h('p', { class: 'muted', style: 'font-size:13.5px;margin:0' }, 'Own the business? ', h('a', { href: '/start/', text: 'Start a free trial' })), cfg.dev ? devBox() : null].filter(Boolean),
     done: () => enter(),
@@ -70,7 +70,7 @@ const faceImg = () => h('img', { src: markSrc, alt: '', width: 64, height: 64, d
 function face(cls) { return h('div', { class: cls, 'aria-hidden': 'true', ...(faceBits() || {}) }, ownLogo() ? null : faceImg()); }
 function brandName() { return (st.site.branding.bot_name || 'Stacked Chat'); }
 function applyBrand() {
-  const c = /^#[0-9a-fA-F]{6}$/.test(st.site.branding.primary_color || '') ? st.site.branding.primary_color : '#E87830';
+  const c = /^#[0-9a-fA-F]{6}$/.test(st.site.branding.primary_color || '') ? st.site.branding.primary_color : '#FF9FCB';
   document.documentElement.style.setProperty('--brand', c); document.documentElement.style.setProperty('--brand-ink', readableOn(c));
   document.title = brandName();
 }
@@ -129,7 +129,7 @@ function draw() {
   root.append(h('div', { class: 'app' },
     h('header', { class: 'bar' },
       h('button', { class: 'iconbtn', 'aria-label': 'Your conversations', onclick: openHistory }, svg(ICON.history)),
-      h('div', { class: 'brand' }, ownLogo() ? h('img', { src: b.logo_url, alt: '' }) : h('img', { class: 'mark', src: markSrc, alt: '', width: 32, height: 32 }), h('b', { text: brandName() })),
+      h('div', { class: 'brand' }, ownLogo() ? h('img', { src: b.logo_url, alt: '' }) : h('img', { class: 'mark', src: markSrc, alt: '', width: 33, height: 30 }), h('b', { text: brandName() })),
       venue, hubBtn, newBtn,
       h('button', { class: 'avatar', title: `Sign out ${auth.email()}`, 'aria-label': `Sign out ${auth.email()}`, style: 'border:0;cursor:pointer', onclick: signOut }, ((st.ctx.user.name || auth.email())[0] || '?').toUpperCase())),
     thread,

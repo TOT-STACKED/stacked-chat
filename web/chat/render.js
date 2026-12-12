@@ -38,14 +38,14 @@ export function parseBlocks(text) {
   return blocks;
 }
 
-/** Readable text colour (dark or white) for a brand colour background. */
+/** Readable text colour (deep purple or white) for a brand colour background. */
 export function readableOn(hex) {
   const m = /^#([0-9a-f]{6})$/i.exec(String(hex || '').trim());
-  if (!m) return '#1B1A17';
+  if (!m) return '#2A1D6B';
   const n = parseInt(m[1], 16); const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
   const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  const vsWhite = 1.05 / (L + 0.05); const vsInk = (L + 0.05) / (0.0103 + 0.05); // WCAG contrast ratios
-  return vsInk >= vsWhite ? '#1B1A17' : '#FFFFFF';
+  const vsWhite = 1.05 / (L + 0.05); const vsInk = (L + 0.05) / (0.0244 + 0.05); // WCAG contrast ratios against white and the brand's deep purple
+  return vsInk >= vsWhite ? '#2A1D6B' : '#FFFFFF';
 }
 
 /** YouTube thumbnail for a watch/short link, or null. */

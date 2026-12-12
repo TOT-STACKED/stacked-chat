@@ -19,8 +19,8 @@ describe('chat page: rendering the assistant text safely', () => {
     expect(parseBlocks('   \n\n')).toEqual([]);
   });
   it('picks readable text for any brand colour', () => {
-    expect(readableOn('#E87830')).toBe('#1B1A17'); expect(readableOn('#112233')).toBe('#FFFFFF'); expect(readableOn('#FFFFFF')).toBe('#1B1A17');
-    expect(readableOn('not a colour')).toBe('#1B1A17');
+    expect(readableOn('#FF9FCB')).toBe('#2A1D6B'); expect(readableOn('#E87830')).toBe('#2A1D6B'); expect(readableOn('#112233')).toBe('#FFFFFF'); expect(readableOn('#FFFFFF')).toBe('#2A1D6B');
+    expect(readableOn('not a colour')).toBe('#2A1D6B');
   });
   it('finds YouTube thumbnails only for YouTube links', () => {
     expect(youtubeThumb('https://youtu.be/dQw4w9WgXcQ')).toBe('https://img.youtube.com/vi/dQw4w9WgXcQ/mqdefault.jpg');

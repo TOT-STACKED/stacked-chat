@@ -12,7 +12,7 @@ export async function chatAppRoutes(app: FastifyInstance, opts: { config: Config
   const root = path.resolve(__dirname, '../../../web/chat');
   const supabaseOrigin = new URL(opts.config.SUPABASE_URL).origin;
   const csp = [
-    "default-src 'self'", "script-src 'self'", "style-src 'self' https://fonts.googleapis.com", 'font-src https://fonts.gstatic.com',
+    "default-src 'self'", "script-src 'self'", "style-src 'self' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: https:", // venue logos and photos are links to https images
     `connect-src 'self' ${supabaseOrigin}`, "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
   ].join('; ');

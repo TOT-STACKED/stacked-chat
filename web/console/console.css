@@ -1,10 +1,11 @@
 /* Console: Manage's look, with a darker sidebar so it is obviously the staff-only area. */
-.side.staff{background:#1B1A17;border-right:0}
-.side.staff .nav a{color:#CFCABD}
-.side.staff .nav a:hover{background:#2A2823;color:#EDEBE5}
-.side.staff .nav a.on{background:#2A2823;color:#EDEBE5;box-shadow:none}
-.side.staff .tag{background:#2A2823;border-color:#3C3A34;color:#B9B4A8}
-.stafftag{display:inline-block;margin:0 8px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#B9B4A8}
+.side.staff{background:#2A1D6B;border-right:0}
+.side.staff .logo{color:#FAF3E5}
+.side.staff .nav a{color:#E4DAF7}
+.side.staff .nav a:hover{background:#38278F;color:#FAF3E5}
+.side.staff .nav a.on{background:#38278F;color:#FAF3E5;box-shadow:none}
+.side.staff .tag{background:#38278F;border-color:#4A3AA0;color:#E4DAF7}
+.stafftag{display:inline-block;margin:0 8px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#FF9FCB}
 .logo.light img{filter:none}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
 .kpi{padding:18px 20px;display:flex;flex-direction:column;gap:2px}
