@@ -41,6 +41,7 @@ import { createSupabaseConsoleStore, type ConsoleStore } from './modules/console
 import { chatAppRoutes } from './modules/chat/app-routes.js';
 import { createChat, type Chat } from './modules/chat/service.js';
 import { createAnthropicChatModel, type ChatModel } from './modules/chat/model.js';
+import { createAnthropicReader, type QuestionReader } from './modules/chat/understand.js';
 import { createAnthropicPictureReader, type PictureReader } from './modules/knowledge/vision.js';
 import { createSupabaseConversationStore, type ConversationStore } from './modules/chat/store.js';
 import { createHelp, createSupabaseTicketStore, type Help, type TicketStore } from './modules/chat/help.js';
@@ -124,6 +125,7 @@ export interface Deps {
   npsStore?: NpsStore;
   mirrorNps?: NpsMirror | null;
   chatModel?: ChatModel | null;
+  questionReader?: QuestionReader | null;
   storage?: { pathFromUrl?(url: unknown): string | null; signUrls(urls: Array<string | null | undefined>, ttlSeconds?: number): Promise<Array<string | null>>; uploadObject?(path: string, data: Uint8Array, contentType: string): Promise<string> } | null;
   /** reads writing off pictures (spec cards, menus); null = switched off */
   pictureReader?: PictureReader | null;
@@ -217,6 +219,7 @@ export async function buildApp(
   app.decorate('opsReminders', reminders ? () => reminders.run() : null);
   const conversationStore = overrides.conversationStore ?? (db ? createSupabaseConversationStore(db) : null);
   const chatModel = overrides.chatModel !== undefined ? overrides.chatModel : (config.ANTHROPIC_API_KEY ? createAnthropicChatModel({ apiKey: config.ANTHROPIC_API_KEY, model: config.CHAT_MODEL, log: app.log }) : null);
+  const reader = overrides.questionReader !== undefined ? overrides.questionReader : (config.ANTHROPIC_API_KEY && overrides.chatModel === undefined ? createAnthropicReader({ apiKey: config.ANTHROPIC_API_KEY, model: config.READER_MODEL, log: app.log }) : null);
   const adopted = new Map<string, number>(); // organisations whose older content we brought into the catalogue recently
   // A daily allowance for AI that blocks (billing's fair-use numbers only flag). The first time a company or the whole service hits it each day, Stacked is told.
   const alertNotify = overrides.notify !== undefined ? overrides.notify : (config.SLACK_WEBHOOK_URL ? createSlackNotifier(config.SLACK_WEBHOOK_URL) : null);
@@ -230,7 +233,7 @@ export async function buildApp(
       if (!adopted.has(orgId) || Date.now() - adopted.get(orgId)! > 300_000) { adopted.set(orgId, Date.now()); return knowledge.list(orgId); }
       return knowledgeStore!.listItems(orgId);
     },
-    conversations: conversationStore, model: chatModel,
+    conversations: conversationStore, model: chatModel, reader,
     signUrls: overrides.storage ? async (urls) => overrides.storage!.signUrls(urls) as Promise<Array<string | null>> : undefined,
     onAnswered: (siteId) => { void billing?.recordQuestion(siteId); },
     training: training ? (who) => training.listFor({ orgId: who.orgId, siteId: who.siteId, email: who.email, teamIds: who.teamIds }) : undefined,
@@ -337,14 +340,15 @@ export async function buildApp(
       slack_alerts: !!config.SLACK_WEBHOOK_URL, slack_support: !!config.SUPPORT_SLACK_WEBHOOK_URL, slack_support_falls_back: !config.SUPPORT_SLACK_WEBHOOK_URL && !!config.SLACK_WEBHOOK_URL,
       email: !!config.RESEND_API_KEY, email_from: config.RESEND_FROM ?? null, support_inbox: config.SUPPORT_EMAIL ?? null,
       sms: !!sms, sms_from: sms ? config.TWILIO_FROM ?? null : null, phone_signin: !!phoneAuth, sms_last_error: sms?.lastError?.() ?? null,
-      ai: !!config.ANTHROPIC_API_KEY, ai_model: config.CHAT_MODEL, ai_last_error: chatModel?.lastError?.() ?? null, ai_today: aiBudget?.snapshot() ?? null, pictures: !!overrides.storage, database_admin: !!config.SUPABASE_SERVICE_KEY, billing: !!billing, nightly_job_secret: !!config.CRON_SECRET, push: !!push,
+      ai: !!config.ANTHROPIC_API_KEY, ai_model: config.CHAT_MODEL, ai_last_error: chatModel?.lastError?.() ?? reader?.lastError?.() ?? null, ai_today: aiBudget?.snapshot() ?? null, pictures: !!overrides.storage, database_admin: !!config.SUPABASE_SERVICE_KEY, billing: !!billing, nightly_job_secret: !!config.CRON_SECRET, push: !!push,
     }),
     test: async (to) => {
       const alerts = await checkSlack(config.SLACK_WEBHOOK_URL, '✅ *Stacked Chat test:* alerts (sign-ups, billing, help requests) are connected to this channel.');
       const support = config.SUPPORT_SLACK_WEBHOOK_URL ? await checkSlack(config.SUPPORT_SLACK_WEBHOOK_URL, '✅ *Stacked Chat test:* support requests will appear in this channel.') : null;
       const email = !mailer ? 'not_set' : (await mailer.send({ to, subject: 'Stacked Chat test email', text: 'This is a test from the Stacked Chat Console. If you can read this, email is connected.', html: '<p style="font-family:system-ui,sans-serif;font-size:15px">This is a test from the Stacked Chat Console. If you can read this, email is connected.</p>' })) === 'sent' ? 'sent' : 'failed';
       const smsCheck = sms?.check ? await sms.check() : null;
-      const ai = chatModel?.check ? await chatModel.check() : null;
+      const [answers, reads] = await Promise.all([chatModel?.check?.() ?? null, reader?.check?.() ?? null]);
+      const ai = answers && reads ? { ok: answers.ok && reads.ok, detail: `${answers.detail} ${reads.detail}` } : answers;
       return { ai, alerts, support, support_uses_alerts: !config.SUPPORT_SLACK_WEBHOOK_URL, email, email_to: to, sms: smsCheck };
     },
   } }));

@@ -9,9 +9,10 @@ import type { ChatModel, ChatTurn } from './model.js';
 import { asItem, type WorkContext } from './work.js';
 import { startersFor } from './starters.js';
 import { wantsTeam } from './team.js';
-import { imagesBehind, pickMedia, retrievePassages, visibleTo, wantsVideo } from './retrieve.js';
+import { isEnglish, type QuestionReader } from './understand.js';
+import { imagesBehind, mergePassages, passagesToRead, pickMedia, retrievePassages, visibleTo, wantsVideo } from './retrieve.js';
 import type { ConversationStore, StoredMessage } from './store.js';
-import { detectSensitive, TOPIC_IDS, withConfirmLine, type TopicId, type TopicMode } from '../sensitive/topics.js';
+import { CONFIRM_LINE, detectSensitive, topicById, TOPIC_IDS, withConfirmLine, type Topic, type TopicId, type TopicMode } from '../sensitive/topics.js';
 
 /** words that mean the person themselves is asking to rate or review something */
 const RATE_INTENT = /\b(rate|rating|rated|review|reviews|nps)\b/i;
@@ -46,6 +47,8 @@ export interface ChatDeps {
   items: (orgId: string) => Promise<ItemRow[]>;
   conversations: ConversationStore;
   model: ChatModel | null;
+  /** reads each question first (any language, by meaning). Without it, or if it fails, the chat uses word search and the English keyword rules. */
+  reader?: QuestionReader | null;
   /** turns private storage links into time-limited ones */
   signUrls?: (urls: string[]) => Promise<Array<string | null>>;
   /** called once per answered question (fair-use metering). Must never throw. */
@@ -80,12 +83,16 @@ export interface Answer {
 export const MAX_MESSAGE = 2000;
 const MAX_STORED = 100;
 const HISTORY_TURNS = 12;
+/** topics the assistant must hand to a person, never answer */
+const HAND_OVER = ['incidents', 'hr', 'legal'] as const;
+/** the assistant's own mark for "I had no answer", so it is noticed in every language */
+const GAP_TAG = /\[GAP\]/i;
 
 /** Tidy the model's reply for display: no raw links (they are not clickable and can mislead), no stray tags. */
 export function cleanReply(raw: string): string {
   return raw
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '$1').replace(/https?:\/\/[^\s)>\]]+/g, '')
-    .replace(/\[(?:ESCALATE|NPS:[^\]]*)\]/gi, '')
+    .replace(/\[(?:ESCALATE|GAP|ROUTE:[^\]]*|NPS:[^\]]*)\]/gi, '')
     .replace(/[ \t]+\n/g, '\n').replace(/ {2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 }
 /** Only documents the answer actually cites ("Source: <title>"), never merely ones that were searched. */
@@ -115,63 +122,86 @@ export function createChat(deps: ChatDeps) {
 
     // Sensitive topics (HR, incidents, legal, allergens). Looked at before anything else, and only what the person typed.
     const on = await deps.sensitive?.(who.orgId).catch(() => null) ?? new Set<TopicId>(TOPIC_IDS);
-    const topic = detectSensitive(message, on);
-    if (topic?.mode === 'manager') {
-      // Not answered by the AI at all: no model call, and it does not count as an AI question. A person picks it up.
-      const reply = topic.routedReply!;
-      const saved: StoredMessage[] = [...stored, { role: 'user' as const, content: message }, { role: 'assistant' as const, content: reply }].slice(-MAX_STORED);
+    const handToPerson = async (t: Topic, language: string, en: string | undefined): Promise<Answer> => {
+      // Not answered by the AI, and it does not count as an AI question. A person picks it up.
+      const english = t.routedReply!;
+      const theirs = isEnglish(language) ? null : await deps.reader?.translate(english, language).catch(() => null) ?? null;
+      const reply = theirs ? `${theirs}\n\n${english}` : english;
+      const saved: StoredMessage[] = [...stored, { role: 'user' as const, content: message, ...(en ? { en } : {}) }, { role: 'assistant' as const, content: reply, topic: t.id }].slice(-MAX_STORED);
       let id = input.conversation_id;
       if (id === undefined) id = await deps.conversations.create({ email: who.email, name: who.name, venue: who.siteName, venue_id: who.siteId, messages: saved });
       else await deps.conversations.save(id, saved);
-      return { reply, conversation_id: id, unanswered: false, sources: [], videos: [], images: [], support: null, nps: null, sensitive: { topic: topic.id, label: topic.label, mode: topic.mode } };
-    }
+      return { reply, conversation_id: id, unanswered: false, sources: [], videos: [], images: [], support: null, nps: null, sensitive: { topic: t.id, label: t.label, mode: t.mode } };
+    };
+    // the keyword rules first: instant, and they work even when the AI is down
+    const typed = detectSensitive(message, on);
+    if (typed?.mode === 'manager') return handToPerson(typed, 'en', undefined);
 
     if (!deps.model) throw new ApiHttpError(503, 'assistant_unavailable', 'The assistant is not switched on yet');
+    await deps.budget?.(who.orgId, 1);
     const visible = (await deps.items(who.orgId)).filter((i) => visibleTo(i, who));
 
     // a short follow-up ("and on Sundays?") makes sense only with the previous question, so search with both
-    const lastQuestion = [...stored].reverse().find((m) => m.role === 'user')?.content ?? '';
+    const lastAsked = [...stored].reverse().find((m) => m.role === 'user');
+    const lastQuestion = lastAsked?.en ?? lastAsked?.content ?? '';
     // Updates, checklists and courses are searched like documents. A failing source just means no extra pages.
     const work = deps.work ? await deps.work(who).catch(() => null) : null;
     const workPages = (work?.docs ?? []).map((d) => asItem(who.orgId, d));
     const searchable = [...visible.filter((i) => i.kind === 'document' || i.kind === 'image'), ...workPages];
-    const passages = retrievePassages(searchable, `${message} ${message.split(/\s+/).length < 6 ? lastQuestion : ''}`);
+
+    // Read the question: any language, by meaning. If that fails, everything below still works from the words they typed.
+    const toRead = deps.reader ? passagesToRead(searchable, message) : [];
+    const read = deps.reader ? await deps.reader.read({ question: message, previous: lastQuestion || null, passages: toRead }).catch(() => null) : null;
+    const language = read?.language ?? 'en';
+    const en = read && !isEnglish(language) ? read.english : undefined;
+    const words = en ?? message; // what the English-only rules below look at
+    const found = [en ? detectSensitive(en, on) : null, read?.topic && on.has(read.topic) ? topicById(read.topic) : null, typed].filter((t): t is Topic => !!t);
+    const topic = found.find((t) => t.mode === 'manager') ?? found[0] ?? null;
+    if (topic?.mode === 'manager') return handToPerson(topic, language, en);
+
+    const picked = (read?.passages ?? []).flatMap((n) => toRead[n] ?? []);
+    const byWords = retrievePassages(searchable, `${words} ${words.split(/\s+/).length < 6 ? lastQuestion : ''}`);
+    const passages = mergePassages(picked, byWords);
     // Pictures and videos are shown when asked for, or once when this question is about them. Not again on every follow-up:
     // the page tells us what it has already shown in this chat, and asking for one again always works.
     const shown = new Set(input.shown_media ?? []);
-    const picked = pickMedia(visible, message);
-    const ownPassages = retrievePassages(searchable, message); // this message only, not the one before it
-    const behind = imagesBehind(visible, ownPassages).filter((i) => !shown.has(i.id) && !picked.images.some((p) => p.id === i.id));
+    const chosen = pickMedia(visible, words);
+    const ownPassages = mergePassages(picked, retrievePassages(searchable, words)); // this message only, not the one before it
+    const behind = imagesBehind(visible, ownPassages).filter((i) => !shown.has(i.id) && !chosen.images.some((p) => p.id === i.id));
     const media = {
-      videos: wantsVideo(message) ? picked.videos : picked.videos.filter((v) => !shown.has(v.id)),
-      images: [...picked.images, ...behind].slice(0, 1),
+      videos: wantsVideo(words) ? chosen.videos : chosen.videos.filter((v) => !shown.has(v.id)),
+      images: [...chosen.images, ...behind].slice(0, 1),
     };
 
     // Managers asking about their people ("who has not done fire training?") get their team's progress, built only for that question.
-    const teamNotes = deps.team && who.manages && wantsTeam(message) ? await deps.team({ orgId: who.orgId, manages: who.manages }).catch(() => []) : undefined;
+    const teamNotes = deps.team && who.manages && wantsTeam(words) ? await deps.team({ orgId: who.orgId, manages: who.manages }).catch(() => []) : undefined;
     const system = buildSystemPrompt({
       botName: who.botName || 'Stacked Chat', orgName: who.orgName, siteName: who.siteName, personName: who.name,
-      trainingNotes: deps.training && TRAINING_INTENT.test(message) ? await trainingNotesFor(deps.training, who) : undefined,
+      trainingNotes: deps.training && TRAINING_INTENT.test(words) ? await trainingNotesFor(deps.training, who) : undefined,
       teamNotes,
-      workNotes: work ? (work.notes.length ? work.notes : WORK_INTENT.test(message) ? ['Nothing is waiting for them: no checklists are set up for their venue, no unread updates and no training to take.'] : []) : undefined,
+      workNotes: work ? (work.notes.length ? work.notes : WORK_INTENT.test(words) ? ['Nothing is waiting for them: no checklists are set up for their venue, no unread updates and no training to take.'] : []) : undefined,
       passages, hasVideo: media.videos.length > 0, videoNotes: media.videos.map((v) => (v.description ? `${v.title}: ${v.description}` : v.title)), hasImage: media.images.length > 0,
-      vendorNotes: pickProfiles(message, history.map((m) => ({ role: m.role, content: m.content })), who.techStack ?? null).map((k) => PROFILES[k]!),
+      vendorNotes: pickProfiles(words, history.map((m) => ({ role: m.role, content: m.content })), who.techStack ?? null).map((k) => PROFILES[k]!),
       techStack: who.techStack ?? null, techCategories: TECH_CATEGORIES,
+      handOver: HAND_OVER.filter((t) => on.has(t)),
     });
     const turns: ChatTurn[] = [...stored.slice(-HISTORY_TURNS).map((m) => ({ role: m.role, content: m.content })), { role: 'user' as const, content: message }];
     // the API needs the conversation to start with the person
     while (turns.length > 1 && turns[0]!.role !== 'user') turns.shift();
 
-    await deps.budget?.(who.orgId, 1);
     const raw = await deps.model.complete({ system, messages: turns });
     if (!raw) throw new ApiHttpError(503, 'assistant_unavailable', 'The assistant could not answer just now. Please try again in a moment.');
+    // the safety net: the assistant itself saw something a person must handle
+    const routed = HAND_OVER.find((t) => t === /\[ROUTE:(\w+)\]/i.exec(raw)?.[1]?.toLowerCase());
+    if (routed && on.has(routed)) return handToPerson(topicById(routed), language, en);
     const tagged = takeNpsTag(raw);
     const cleaned = cleanReply(tagged.reply) || (tagged.vendor ? `Great, rating ${tagged.vendor} now.` : 'Sorry, I could not put an answer together. Please try again.');
     // allergens: the answer stands, followed by the reminder to confirm with a person
-    const reply = topic?.mode === 'confirm' ? withConfirmLine(cleaned) : cleaned;
-    const unanswered = isUnanswered(reply);
+    const theirLine = topic?.mode === 'confirm' && !isEnglish(language) ? await deps.reader?.translate(CONFIRM_LINE, language).catch(() => null) : null;
+    const reply = topic?.mode === 'confirm' ? withConfirmLine(cleaned, theirLine ? `${theirLine} (${CONFIRM_LINE})` : CONFIRM_LINE) : cleaned;
+    const unanswered = GAP_TAG.test(raw) || isUnanswered(reply);
 
-    const toSave: StoredMessage[] = [...stored, { role: 'user' as const, content: message }, { role: 'assistant' as const, content: reply }].slice(-MAX_STORED);
+    const toSave: StoredMessage[] = [...stored, { role: 'user' as const, content: message, ...(en ? { en } : {}) }, { role: 'assistant' as const, content: reply, ...(unanswered ? { unanswered } : {}), ...(topic ? { topic: topic.id } : {}) }].slice(-MAX_STORED);
     let conversation_id = input.conversation_id;
     if (conversation_id === undefined) conversation_id = await deps.conversations.create({ email: who.email, name: who.name, venue: who.siteName, venue_id: who.siteId, messages: toSave });
     else await deps.conversations.save(conversation_id, toSave);
@@ -188,11 +218,11 @@ export function createChat(deps: ChatDeps) {
     // ratings: only ever from what the PERSON said, or the assistant's explicit tag (never a vendor mentioned in passing)
     const turnsBefore = history.map((m) => ({ role: m.role, content: m.content }));
     // the assistant's tag only counts when the person's own message is about rating or reviewing; it must not drift into later turns
-    const asked = (tagged.vendor && RATE_INTENT.test(message) ? tagged.vendor : null) ?? vendorAnswerToRatingQuestion(message, turnsBefore);
-    const mentioned = asked ? null : vendorFromPerson(message, []); // only a product named in THIS message, not one from earlier turns
+    const asked = (tagged.vendor && RATE_INTENT.test(words) ? tagged.vendor : null) ?? vendorAnswerToRatingQuestion(message, turnsBefore);
+    const mentioned = asked ? null : vendorFromPerson(words, []); // only a product named in THIS message, not one from earlier turns
     const nps = asked ? { vendor: asked, forced: true } : mentioned ? { vendor: mentioned, forced: false } : null;
     return {
-      reply, conversation_id, unanswered, sources: used, videos: vids, images: pick(withMedia.images, withMedia.videos.length), support: supportLink(message, who.techStack ?? null), nps,
+      reply, conversation_id, unanswered, sources: used, videos: vids, images: pick(withMedia.images, withMedia.videos.length), support: supportLink(words, who.techStack ?? null), nps,
       sensitive: topic ? { topic: topic.id, label: topic.label, mode: topic.mode } : null,
     };
   }

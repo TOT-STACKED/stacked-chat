@@ -49,6 +49,8 @@ export const schema = z.object({
   /** Insights: lets Stacked Chat write DRAFT answers for questions it could not answer. Optional: without it, drafts are blank templates. */
   ANTHROPIC_API_KEY: z.string().optional(),
   INSIGHTS_MODEL: z.string().default('claude-sonnet-4-6'),
+  /** A small, quick model that reads each question first: finds the right pages, spots sensitive topics, in any language. */
+  READER_MODEL: z.string().default('claude-haiku-5-5'),
   /** The model that answers staff questions in the chat. */
   CHAT_MODEL: z.string().default('claude-sonnet-4-6'),
   /** Vendor ratings are also copied here (the partner portal). Optional. */

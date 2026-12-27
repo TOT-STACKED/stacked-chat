@@ -1,6 +1,12 @@
 import type { Db } from '../../lib/supabase.js';
 
-export interface StoredMessage { role: 'user' | 'assistant'; content: string }
+export interface StoredMessage {
+  role: 'user' | 'assistant'; content: string;
+  /** a question typed in another language, in English (for managers, Insights and the sensitive-topic flag) */
+  en?: string;
+  /** on a reply: the assistant had no answer / the sensitive topic it touched */
+  unanswered?: boolean; topic?: string;
+}
 export interface ConversationRow { id: number; email: string | null; venue_id: string | null; messages: StoredMessage[] | null; created_at: string; updated_at: string | null }
 
 /** The chat's conversations (the same table Insights reads). */

@@ -100,6 +100,16 @@ Manage → Settings (owners and HQ admins): Company (rename the company and venu
 Venue branding from Settings (name, colours, welcome text, logo) styles each venue's chat. Conversations are private to the person and venue. Ported from the old chat: the vendor playbook and NPS (below). Not ported: the Slack hand-off. Env: `ANTHROPIC_API_KEY`, optional `CHAT_MODEL`.
 
 
+### Reading the question first (`chat/understand.ts`)
+
+Before answering, one quick call to a small model (`READER_MODEL`, default Haiku 5.5) reads the question with every passage the person may see. It returns the language, the question in English, a sensitive topic if there is one, and the passages that answer it **by meaning** ("holiday" finds "annual leave"). Those go to the answering model (`CHAT_MODEL`) first, then the best word matches, 10 at most.
+
+- **If it fails or takes over 8 seconds**, the chat carries on with word search and the English keyword rules. The reason is logged and shown in Console, Connections; "Send a test now" checks it.
+- **Limit:** about 240,000 characters of knowledge per question. Past that, the best word matches are read first, so very large libraries lose some of the benefit.
+- **English version:** saved on the message as `en`. Insights groups by it, the manager's email leads with it, and the English-only rules (vendors, training, team) use it.
+- **No answer:** the model marks these with `[GAP]`, so Insights sees gaps in every language.
+- **Check with real questions:** `ANTHROPIC_API_KEY=... npm run check:reader` runs a fixed set in several languages and prints what went wrong. Run it after changing the model or the instructions.
+
 ## What was retired (2026-10-16)
 
 The old chat widget is gone: its page template, the operator app shell, and every endpoint only it used (`/chat`, `/history`, `/save-*`, venue sign-up and team endpoints, `/kb-*`, `/storage/sign-upload`, `/admin-summary`, the weekly digest, vendor playbook and Slack/NPS helpers). `/` and `/app` now redirect to `/chat/`, and `/chat/<venue>` opens the new chat on that venue. `server.js` shrank from about 7,700 to about 2,000 lines: it now only loads the modern API and serves the **Stacked team admin dashboard** at `/admin` (password-protected: vendor intelligence, sign-ups, adoption, content), which stays until the Console replaces it.
@@ -142,6 +152,8 @@ Some questions should not be handled by the AI alone. `src/modules/sensitive/` h
 - **incidents**, **hr**, **legal** (`manager`): the AI is not called. The person gets a fixed reply (incidents includes "call 999") and a promoted **Ask my manager** button. These do not count as AI questions (no `onAnswered`), are saved in the conversation so the button can send them, and are not Insights gaps.
 
 Detection (`topics.ts`) is plain keyword matching on what the person typed, not another AI call, so it is instant, free and testable. Priority when several match: incidents, hr, legal, then allergens. It deliberately errs towards sending a borderline question to a person.
+
+Those rules only know English. Other languages are covered by three more layers: the question reader (below) gives an English version, which goes through the same rules; the reader's own view of the topic counts too; and the answering model is told to reply only `[ROUTE:topic]` if it sees one. The reply is translated for the person, with the English kept underneath. A translation that loses "999" or "Ask my manager" is thrown away and the English is used.
 
 Company admins (owner, hq_admin) switch each topic on or off under Settings, Sensitive topics (`GET /api/v1/orgs/:orgId/sensitive-topics`, `PUT .../:topic`). **Everything is ON by default**: the table `sensitive_topic_settings` (migration 012) only stores the switches an admin has turned off. Reads are cached 30 seconds and cleared on every change; if the database cannot be read, every topic counts as ON (the safe way round). The hand-off email to managers is flagged with the topic while it is on. The chat API returns `sensitive: { topic, label, mode } | null` so the screen can show "This one needs a person" or "Check before you serve".
 

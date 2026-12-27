@@ -1,5 +1,5 @@
 /** Pure analysis of stored conversations. No database, no AI: easy to test. */
-export interface Message { role?: string; content?: unknown }
+export interface Message { role?: string; content?: unknown; /** the question in English, if it was typed in another language */ en?: unknown; unanswered?: unknown }
 export interface Conversation { id: number | string; venue_id: string | null; email: string | null; created_at: string; messages: Message[] | null }
 
 /** Phrases that mean the AI could not answer from the knowledge it has (same signal the old admin used). */
@@ -25,11 +25,11 @@ const stem = (w: string) => w.replace(/(ing|ed|es|s)$/, (m) => (w.length - m.len
  * Empty for chit-chat ("hi", "thanks"), which is then ignored.
  */
 export function significantWords(q: string): string[] {
-  return q.toLowerCase().replace(/[^a-z0-9\s']/g, ' ').split(/\s+/).map((w) => w.replace(/'s$/, '').replace(/'/g, ''))
+  return q.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s']/gu, ' ').split(/\s+/).map((w) => w.replace(/'s$/, '').replace(/'/g, ''))
     .filter((w) => w.length > 2 && !STOP.has(w)).map(stem).filter((w) => w.length > 1);
 }
 export function questionKey(q: string): string {
-  const words = q.toLowerCase().replace(/[^a-z0-9\s']/g, ' ').split(/\s+/).map((w) => w.replace(/'s$/, '').replace(/'/g, ''))
+  const words = q.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s']/gu, ' ').split(/\s+/).map((w) => w.replace(/'s$/, '').replace(/'/g, ''))
     .filter((w) => w.length > 2 && !STOP.has(w)).map(stem).filter((w) => w.length > 1);
   return [...new Set(words)].sort().join(' ');
 }
@@ -46,14 +46,14 @@ export function extractAsks(convs: Conversation[]): Ask[] {
     for (let i = 0; i < msgs.length; i++) {
       const m = msgs[i]!;
       if (m.role !== 'user') continue;
-      const q = text(m.content).trim();
+      const q = (text(m.en) || text(m.content)).trim(); // grouped and shown in English, whatever it was typed in
       const key = q.length >= 4 ? questionKey(q) : '';
       if (!key) continue;
       // the AI's answer to THIS question: the first assistant message before the next question
-      let answer: string | null = null;
-      for (let j = i + 1; j < msgs.length && msgs[j]!.role !== 'user'; j++) if (msgs[j]!.role === 'assistant') { answer = text(msgs[j]!.content).toLowerCase(); break; }
+      let answer: string | null = null; let flagged = false;
+      for (let j = i + 1; j < msgs.length && msgs[j]!.role !== 'user'; j++) if (msgs[j]!.role === 'assistant') { answer = text(msgs[j]!.content).toLowerCase(); flagged = msgs[j]!.unanswered === true; break; }
       out.push({ key, text: q.length > 180 ? q.slice(0, 177) + '…' : q, site_id: c.venue_id, email: c.email ? c.email.toLowerCase() : null, at: c.created_at,
-        unanswered: answer !== null && GAP_PHRASES.some((p) => answer.includes(p)) });
+        unanswered: flagged || answer !== null && GAP_PHRASES.some((p) => answer.includes(p)) });
     }
   }
   return out;
