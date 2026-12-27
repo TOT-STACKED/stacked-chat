@@ -10,6 +10,7 @@ export const testConfig: Config = {
   PUBLIC_URL: 'https://stackedchat.io',
   INSIGHTS_MODEL: 'claude-sonnet-4-6',
   CHAT_MODEL: 'claude-sonnet-4-6',
+  READER_MODEL: 'claude-haiku-5-5',
   FAIR_USE_AI_QUESTIONS: 2000,
   AI_DAILY_CAP_ORG: 3000,
   AI_DAILY_CAP_TRIAL: 200,

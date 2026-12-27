@@ -42,5 +42,5 @@ npm run build && node dist/dev-server.js   # local preview on :4300 with sample 
   - Form controls need to be 16px or larger, or iPhone zooms in.
   - Tap targets should be about 44px.
   - Icon-only buttons need a label.
-- **Sensitive topics** (`src/modules/sensitive/topics.ts`) are plain keyword rules. When adding a pattern, add the phrase to `tests/sensitive.test.ts`, plus an everyday question it must not catch.
+- **Sensitive topics** (`src/modules/sensitive/topics.ts`) are plain English keyword rules. Other languages go through `src/modules/chat/understand.ts`; run `npm run check:reader` (needs `ANTHROPIC_API_KEY`) after changing it. When adding a pattern, add the phrase to `tests/sensitive.test.ts`, plus an everyday question it must not catch.
 - **Copy:** plain British English. Reviews of a venue's tech stack are called "Intelligence" in anything customers see.

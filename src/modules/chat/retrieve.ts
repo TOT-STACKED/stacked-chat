@@ -44,14 +44,35 @@ const matches = (word: string, have: Set<string>) => have.has(word) || [...have]
 
 export interface Passage { item_id: string; title: string; text: string; score: number }
 
+// a picture's description (a spec typed in, or read off a photo of a spec card) answers questions like a document does
+const sourceOf = (item: ItemRow) => (item.kind === 'document' ? item.body : item.kind === 'image' ? item.description : null);
+
+/** About 60,000 tokens: more than most groups' handbooks, and inside the small model's cheapest price band. */
+export const READ_LIMIT = 240_000;
+/** Every passage this person may see, for the model that reads the question. Past the limit, the best word matches go first. */
+export function passagesToRead(items: ItemRow[], question: string, limit = READ_LIMIT): Passage[] {
+  const all: Passage[] = items.flatMap((item) => splitPassages(sourceOf(item) ?? '').map((text) => ({ item_id: item.id, title: item.title, text, score: 0 })));
+  if (all.reduce((n, p) => n + p.text.length, 0) <= limit) return all;
+  const words = [...new Set(significantWords(question))];
+  const ranked = all.map((p) => { const have = new Set(significantWords(`${p.title} ${p.text}`)); return { p, s: words.filter((w) => matches(w, have)).length }; }).sort((a, b) => b.s - a.s);
+  const out: Passage[] = []; let used = 0;
+  for (const { p } of ranked) { if (used + p.text.length > limit) break; used += p.text.length; out.push(p); }
+  return out;
+}
+
+/** The passages picked by meaning first, then the best word matches, without repeats. */
+export function mergePassages(picked: Passage[], byWords: Passage[], limit = 10): Passage[] {
+  const seen = new Set<string>();
+  return [...picked, ...byWords].filter((p) => { const k = `${p.item_id}\n${p.text}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, limit);
+}
+
 /** The passages that best match the question. Titles count extra. Nothing is returned if nothing matches. */
 export function retrievePassages(items: ItemRow[], question: string, limit = 5): Passage[] {
   const words = [...new Set(significantWords(question))];
   if (!words.length) return [];
   const scored: Passage[] = [];
   for (const item of items) {
-    // a picture's description (a spec typed in, or read off a photo of a spec card) answers questions like a document does
-    const source = item.kind === 'document' ? item.body : item.kind === 'image' ? item.description : null;
+    const source = sourceOf(item);
     if (!source) continue;
     const titleWords = new Set(significantWords(item.title));
     const titleHits = words.filter((w) => matches(w, titleWords)).length;

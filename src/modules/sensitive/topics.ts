@@ -8,6 +8,9 @@
  *
  * Detection is deliberately plain keyword matching, not another AI call: it is instant, free, predictable, and easy
  * to test. It looks at what the PERSON typed. Wording errs towards the safe side (a borderline question gets a person).
+ *
+ * These rules only know English. For everything else chat/understand.ts reads the question first: its English version is
+ * put through these same rules, and its own view of the topic counts too.
  */
 export type TopicId = 'allergens' | 'hr' | 'incidents' | 'legal';
 export type TopicMode = 'confirm' | 'manager';
@@ -100,10 +103,10 @@ export function detectSensitive(message: string, enabled: ReadonlySet<TopicId>):
 }
 
 /** Put the "confirm before serving" line in before any "Source:" line, unless the answer already says it. */
-export function withConfirmLine(reply: string): string {
+export function withConfirmLine(reply: string, line = CONFIRM_LINE): string {
   if (/before serving|duty manager/i.test(reply)) return reply;
   const lines = reply.split('\n');
   const at = lines.findIndex((l) => /^\s*sources?:/i.test(l));
-  if (at < 0) return `${reply}\n\n${CONFIRM_LINE}`;
-  return [...lines.slice(0, at), CONFIRM_LINE, '', ...lines.slice(at)].join('\n').replace(/\n{3,}/g, '\n\n');
+  if (at < 0) return `${reply}\n\n${line}`;
+  return [...lines.slice(0, at), line, '', ...lines.slice(at)].join('\n').replace(/\n{3,}/g, '\n\n');
 }

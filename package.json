@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "check:reader": "npx --yes tsx scripts/check-reader.ts",
     "stripe:setup": "npx --yes tsx scripts/stripe-setup.ts"
   },
   "engines": {

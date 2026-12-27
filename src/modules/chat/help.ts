@@ -7,7 +7,7 @@ import type { Db } from '../../lib/supabase.js';
 import { safeText } from './nps.js';
 import type { ConversationStore, StoredMessage } from './store.js';
 import type { Who } from './service.js';
-import { detectSensitive, TOPIC_IDS, type TopicId } from '../sensitive/topics.js';
+import { detectSensitive, TOPICS, TOPIC_IDS, type TopicId } from '../sensitive/topics.js';
 
 export type HelpTarget = 'manager' | 'stacked';
 export interface TicketRow { email: string; name: string | null; venue: string; venue_id: string; issue: string; conversation: StoredMessage[]; status: 'open'; escalated: boolean }
@@ -68,8 +68,11 @@ export function createHelp(deps: HelpDeps) {
     const c = await deps.conversations.get(input.conversation_id);
     if (!c || (c.email ?? '').toLowerCase() !== who.email.toLowerCase() || c.venue_id !== who.siteId) throw notFound('Conversation not found');
     const msgs = Array.isArray(c.messages) ? c.messages : [];
-    const question = safeText([...msgs].reverse().find((m) => m.role === 'user')?.content ?? '', 500);
-    const answer = [...msgs].reverse().find((m) => m.role === 'assistant')?.content ?? null;
+    const asked = [...msgs].reverse().find((m) => m.role === 'user');
+    // typed in another language: the manager gets the English first, then the person's own words
+    const question = safeText(asked?.en ? `${asked.en} (they wrote: ${asked.content})` : asked?.content ?? '', 500);
+    const answered = [...msgs].reverse().find((m) => m.role === 'assistant');
+    const answer = answered?.content ?? null;
     const note = input.note ? safeText(input.note, 500) || null : null;
     if (!question) throw notFound('Nothing to send yet');
 
@@ -82,7 +85,8 @@ export function createHelp(deps: HelpDeps) {
     }
 
     const on = await deps.sensitive?.(who.orgId).catch(() => null) ?? new Set<TopicId>(TOPIC_IDS);
-    const hit = detectSensitive(question, on);
+    const noted = TOPICS.find((t) => t.id === answered?.topic && on.has(t.id));
+    const hit = noted ?? detectSensitive(question, on);
     const flag = hit ? { label: hit.label, answered: hit.mode === 'confirm' } : null;
     const to = pickRecipients(await deps.repo.listMembers(who.orgId), who.siteId, who.email).slice(0, 8);
     const notified: string[] = [];
